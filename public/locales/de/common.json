@@ -273,5 +273,10 @@
     "noResults": "Keine Zeitzone gefunden.",
     "common": "Häufige Zeitzonen",
     "all": "Alle Zeitzonen"
+  },
+  "panelAccess": {
+    "title": "Keine Berechtigung",
+    "body": "Sie haben keine Berechtigung, diese Seite aufzurufen.",
+    "goToDashboard": "Zum Dashboard"
   }
 }

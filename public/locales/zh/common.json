@@ -273,5 +273,10 @@
     "noResults": "未找到时区。",
     "common": "常用时区",
     "all": "所有时区"
+  },
+  "panelAccess": {
+    "title": "无权限",
+    "body": "您无权访问此页面。",
+    "goToDashboard": "前往仪表板"
   }
 }

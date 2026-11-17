@@ -672,5 +672,10 @@
     "noResults": "No se encontró ninguna zona horaria.",
     "common": "Zonas horarias comunes",
     "all": "Todas las zonas horarias"
+  },
+  "panelAccess": {
+    "title": "Sin permiso",
+    "body": "No tienes permiso para acceder a esta página.",
+    "goToDashboard": "Ir al panel"
   }
 }

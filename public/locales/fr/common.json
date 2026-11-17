@@ -273,5 +273,10 @@
     "noResults": "Aucun fuseau horaire trouvé.",
     "common": "Fuseaux horaires courants",
     "all": "Tous les fuseaux horaires"
+  },
+  "panelAccess": {
+    "title": "Aucune autorisation",
+    "body": "Vous n'avez pas l'autorisation d'accéder à cette page.",
+    "goToDashboard": "Aller au tableau de bord"
   }
 }
