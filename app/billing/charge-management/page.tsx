@@ -105,13 +105,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useToast } from "@/hooks/use-toast"
+import { useInvoicingSettings } from "@/hooks/use-invoicing-settings"
 import { useTranslation } from "react-i18next"
 import { EditBillingInvoiceDialog } from "@/components/billing/edit-billing-invoice-dialog"
 import { InvoiceKindTabs, type ChargeInvoiceKind } from "@/components/billing/product-invoices/invoice-kind-tabs"
 import { ProductInvoicesPanel } from "@/components/billing/product-invoices/product-invoices-panel"
+import {
+  chargeStatusBadgeClass,
+  formatChargeMoney as formatMoney,
+  formatShortDate,
+  mapInvoiceStatusToLabel,
+  mapProductType,
+} from "@/lib/billing/charge-row-format"
 import { StatementEmailRichTextEditor } from "@/components/statement-email-rich-text-editor"
 import { addDays, format } from "date-fns"
-import { dayOfInstant, formatUsDay, zonedNow } from "@/lib/timezone/index"
+import { zonedNow } from "@/lib/timezone/index"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 import { useStatementSettings } from "@/hooks/use-statement-settings"
 import { defaultDueDays } from "@/lib/statement-settings"
@@ -205,13 +213,6 @@ type StatementJobStatus = {
   error?: string | null
 }
 
-function formatMoney(value: number | string | null | undefined): string {
-  if (value === null || value === undefined || value === "") return "—"
-  const n = typeof value === "string" ? Number.parseFloat(value) : value
-  if (Number.isNaN(n)) return "—"
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n)
-}
-
 function isRefundLikeStatus(status: string | null | undefined): boolean {
   const normalized = (status ?? "").trim().toLowerCase()
   return normalized === "refund" || normalized === "refunded"
@@ -228,42 +229,12 @@ function parseMoneyValue(value: string | null | undefined): number {
   return Number.isNaN(n) ? 0 : n
 }
 
-/** RXN-123: an instant such as `created_at` on the viewer's (selected profile) calendar, "MM/DD/YY". */
-function formatShortDate(iso: string | null | undefined): string {
-  if (!iso) return "—"
-  return formatUsDay(dayOfInstant(iso, readViewerTimeZone())) || "—"
-}
-
-function mapProductType(ul: string | null | undefined): string {
-  if (!ul) return "—"
-  const t = ul.toLowerCase()
-  if (t.includes("upper")) return "U"
-  if (t.includes("lower")) return "L"
-  return ul
-}
-
 function formatChipDateRange(from: string, to: string): string {
   const d1 = new Date(`${from}T12:00:00`)
   const d2 = new Date(`${to}T12:00:00`)
   if (Number.isNaN(d1.getTime()) || Number.isNaN(d2.getTime())) return `${from} – ${to}`
   const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }
   return `${d1.toLocaleDateString("en-US", opts)} – ${d2.toLocaleDateString("en-US", opts)}`
-}
-
-function mapInvoiceStatusToLabel(status: string | null | undefined): string {
-  if (!status) return "—"
-  const s = status.toLowerCase()
-  if (s === "pending") return "Pending"
-  if (s === "unbilled") return "Unbilled"
-  if (s === "checked") return "Checked"
-  if (s === "billed") return "Billed"
-  if (s === "paid") return "Paid"
-  if (s === "refunded") return "Refunded"
-  if (s === "disputed") return "Disputed"
-  if (s === "sent") return "Sent"
-  if (s === "overdue") return "Overdue"
-  if (s === "cancelled") return "Cancelled"
-  return status
 }
 
 function statementSignedAmount(charge: Pick<ChargeRow, "gross" | "status">): number {
@@ -668,6 +639,14 @@ export default function ChargeManagementPage() {
     if (user?.customer?.id) return user.customer.id
     return null
   }, [user])
+
+  const { data: invoicingSettings } = useInvoicingSettings(customerId)
+
+  useEffect(() => {
+    if (invoicingSettings?.invoicing_mode) {
+      setInvoiceKind(invoicingSettings.invoicing_mode)
+    }
+  }, [invoicingSettings?.invoicing_mode])
 
   useEffect(() => {
     if (!customerId) {
@@ -1426,28 +1405,7 @@ export default function ChargeManagementPage() {
     setSelectedItems((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Checked":
-        return "bg-[#D4F4DD] text-[#14804A]"
-      case "Billed":
-        return "bg-[#E5E7EB] text-[#6B7280]"
-      case "Paid":
-      case "Pending":
-        return "bg-[#D4F4DD] text-[#14804A]"
-      case "Refunded":
-        return "bg-[#FFD6D9] text-[#E12D39]"
-      case "Disputed":
-      case "Overdue":
-        return "bg-[#FFECCC] text-[#CC6600]"
-      case "Unbilled":
-        return "bg-[#E5E7EB] text-[#4B5563]"
-      case "Cancelled":
-        return "bg-[#E5E7EB] text-[#4B5563]"
-      default:
-        return "bg-gray-100 text-gray-800"
-    }
-  }
+  const getStatusColor = chargeStatusBadgeClass
 
   const onRefresh = useCallback(async () => {
     if (activeSource === "advanced" && advancedBody) {
