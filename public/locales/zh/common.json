@@ -263,5 +263,11 @@
       "admin": "{{name}} 已从 {{office}} 移除。",
       "transferred": "已转移 {{count}} 个病例。"
     }
+  },
+  "timezone": {
+    "label": "时区",
+    "comingSoon": "时区选择即将推出",
+    "savedTitle": "时区已更新",
+    "saveFailed": "无法更新时区"
   }
 }

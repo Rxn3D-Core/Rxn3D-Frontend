@@ -263,5 +263,11 @@
       "admin": "{{name}} a été retiré de {{office}}.",
       "transferred": "{{count}} dossiers ont été transférés."
     }
+  },
+  "timezone": {
+    "label": "Fuseau horaire",
+    "comingSoon": "Le choix du fuseau horaire sera bientôt disponible",
+    "savedTitle": "Fuseau horaire mis à jour",
+    "saveFailed": "Impossible de mettre à jour le fuseau horaire"
   }
 }

@@ -15,8 +15,8 @@ import {
   DEFAULT_OPEN_TIME_12,
   DEFAULT_PICKUP_TIME_12,
   parseBusinessHourTime,
-  resolveDisplayTimezone,
 } from "@/utils/time-utils"
+import { normalizeTimeZone } from "@/lib/timezone"
 
 
 const tabs = [
@@ -127,7 +127,7 @@ export default function LabProfile() {
         startTime: parseBusinessHourTime(hour.open_time, hour.is_open ? DEFAULT_OPEN_TIME_12 : ""),
         endTime: parseBusinessHourTime(hour.close_time, hour.is_open ? DEFAULT_CLOSE_TIME_12 : ""),
       })) || [],
-      timezone: resolveDisplayTimezone(customerProfile.state?.name),
+      timezone: normalizeTimeZone(customerProfile.timezone),
       holidays: "All Federal Holidays",
     },
     pickupData: {

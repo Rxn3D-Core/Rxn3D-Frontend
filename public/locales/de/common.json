@@ -263,5 +263,11 @@
       "admin": "{{name}} wurde aus {{office}} entfernt.",
       "transferred": "{{count}} Fälle wurden übertragen."
     }
+  },
+  "timezone": {
+    "label": "Zeitzone",
+    "comingSoon": "Die Auswahl der Zeitzone ist bald verfügbar",
+    "savedTitle": "Zeitzone aktualisiert",
+    "saveFailed": "Die Zeitzone konnte nicht aktualisiert werden"
   }
 }
