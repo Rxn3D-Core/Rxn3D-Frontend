@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api/client"
+import { notifyBetaFeaturesChangedLocally } from "@/lib/beta-features-sync"
 
 /** `ga` is shown as Live in the UI. */
 export type BetaRolloutStatus = "disabled" | "beta" | "ga"
@@ -45,6 +46,7 @@ export async function updateBetaFeatureStatus(
   const { data } = await apiClient.patch<BetaFeatureRow>(`/beta-features/${encodeURIComponent(key)}`, {
     rollout_status,
   })
+  notifyBetaFeaturesChangedLocally()
   return data
 }
 
@@ -65,6 +67,7 @@ export async function syncGlobalBetaUsers(
     "/beta-features/users",
     { user_ids: userIds }
   )
+  notifyBetaFeaturesChangedLocally()
   return {
     users: Array.isArray(data?.users) ? data.users : [],
     count: Number(data?.count ?? 0),
