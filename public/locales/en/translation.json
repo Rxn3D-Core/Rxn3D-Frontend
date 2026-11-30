@@ -787,7 +787,9 @@
     "kindTabs": {
       "label": "Invoice type",
       "stage": "Slip invoices",
-      "product": "Product invoices"
+      "stageTooltip": "View invoices generated individually for each released stage (slip).",
+      "product": "Product invoices",
+      "productTooltip": "View consolidated invoices per arch, combining all stages into a single invoice."
     },
     "list": {
       "intro": "Product invoices: one invoice per case and arch, for cases created while the lab used product based invoicing.",
