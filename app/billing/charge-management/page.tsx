@@ -105,6 +105,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useToast } from "@/hooks/use-toast"
+import { useInvoicingSettings } from "@/hooks/use-invoicing-settings"
 import { useTranslation } from "react-i18next"
 import { EditBillingInvoiceDialog } from "@/components/billing/edit-billing-invoice-dialog"
 import { InvoiceKindTabs, type ChargeInvoiceKind } from "@/components/billing/product-invoices/invoice-kind-tabs"
@@ -638,6 +639,14 @@ export default function ChargeManagementPage() {
     if (user?.customer?.id) return user.customer.id
     return null
   }, [user])
+
+  const { data: invoicingSettings } = useInvoicingSettings(customerId)
+
+  useEffect(() => {
+    if (invoicingSettings?.invoicing_mode) {
+      setInvoiceKind(invoicingSettings.invoicing_mode)
+    }
+  }, [invoicingSettings?.invoicing_mode])
 
   useEffect(() => {
     if (!customerId) {
