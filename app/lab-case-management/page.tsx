@@ -75,6 +75,7 @@ import {
   saveSlipListingStatusFilters,
 } from "@/lib/slip-listing-preferences"
 import { loadSlipListingPage, saveSlipListingPage } from "@/lib/slip-listing-page"
+import { useSlipListingSelection } from "@/hooks/use-slip-listing-selection"
 import { printPaperSlipV6ForSlip } from "@/lib/print-paper-slip-v6-from-slip"
 // Multiple paper slip print disabled from listing
 // import { printPaperSlipV6ForSlips } from "@/lib/print-paper-slip-v6-from-slip"
@@ -214,7 +215,7 @@ export default function LabSlipV3Page() {
   const [currentPage, setCurrentPage] = useState(1)
   const [listingPageReady, setListingPageReady] = useState(false)
   const [itemsPerPage, setItemsPerPage] = useState(SLIP_LISTING_DEFAULT_PER_PAGE)
-  const [selected, setSelected] = useState<number[]>([])
+  const [selected, setSelected] = useSlipListingSelection("lab")
   const [menuRow, setMenuRow] = useState<number | null>(null)
   const [archiveConfirm, setArchiveConfirm] = useState<number | null>(null)
   const [printDropdownOpen, setPrintDropdownOpen] = useState<number | null>(null)
@@ -1048,6 +1049,7 @@ export default function LabSlipV3Page() {
           selected={selected}
           selectAllChecked={selectAllHeaderChecked}
           onSelectAll={handleSelectAllPage}
+          onClearSelection={() => setSelected([])}
           onSelectRow={(id) => setSelected((cur) => cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id])}
           rowActions={{
             onOpen: (row) => router.push(buildVirtualSlipV2Path(row.caseId, row.id)),

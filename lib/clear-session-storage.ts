@@ -1,5 +1,6 @@
 import { clearPersistedQueryCache } from "@/lib/cache/frontend-list-cache"
 import { clearDriverQrLocalSession } from "@/lib/driver-qr-scan"
+import { clearSlipListingSelections } from "@/lib/slip-listing-selection"
 
 /**
  * Utility function to clear all session-related localStorage items
@@ -38,6 +39,8 @@ export function clearSessionStorage(): void {
 
   // Driver QR pickup/drop-off trip (localStorage + sessionStorage batch)
   clearDriverQrLocalSession()
+
+  clearSlipListingSelections()
 
   // Clear all customer logo caches (customerLogo_*)
   try {
