@@ -587,103 +587,6 @@
     "description": "This feature is not available on your current plan.",
     "action": "View plans"
   },
-  "connections": {
-    "hold": {
-      "badgeConnected": "Connected",
-      "badgeOnHold": "On Hold",
-      "badgeOnHoldByYou": "On Hold by you",
-      "badgeOnHoldByLab": "On Hold by Lab",
-      "badgeOnHoldByOffice": "On Hold by Office",
-      "hold": "Hold",
-      "resume": "Resume",
-      "requestResume": "Request to Resume",
-      "requested": "Requested {{date}}",
-      "requestAvailableAt": "You can send another request after {{date}}.",
-      "holdTitle": "Hold connection: no new slips",
-      "changeStatus": "Change connection status",
-      "confirmHold": "Put this {{partner}} connection on hold?\n\nNo new slips can be created for this connection until you resume it. Existing slips, billing and history stay available.",
-      "holdSuccessTitle": "Connection on hold",
-      "holdSuccessDescription": "No new slips can be created with this {{partner}} until you resume.",
-      "holdErrorTitle": "Could not hold connection",
-      "resumeSuccessTitle": "Connection resumed",
-      "resumeSuccessDescription": "New slips can be created with this {{partner}} again.",
-      "resumeErrorTitle": "Could not resume connection",
-      "requestSuccessTitle": "Resume request sent",
-      "requestSuccessDescription": "The {{partner}} has been asked to resume the connection.",
-      "requestErrorTitle": "Could not send resume request",
-      "tryAgain": "Please try again.",
-      "partnerLab": "lab",
-      "partnerOffice": "office",
-      "partnerGeneric": "partner",
-      "slipCreateBlockedTitle": "Connection on hold"
-    }
-  },
-  "offboarding": {
-    "title": {
-      "self": "Leave {{office}}",
-      "admin": "Remove {{name}} from {{office}}"
-    },
-    "description": {
-      "self": "You will lose access to {{office}}. Your account, history and other organizations stay as they are.",
-      "admin": "{{name}} will lose access to {{office}}. Their account, history and other organizations stay as they are."
-    },
-    "loading": "Checking open cases…",
-    "loadError": "Could not load the open cases.",
-    "retry": "Try again",
-    "blockers": {
-      "last_admin": "This is the last admin of {{office}}. Make another member an admin first.",
-      "no_eligible_target": "There is no other active doctor in {{office}} to take over the open cases. Invite a doctor first.",
-      "already_offboarded": "This member has already been removed from {{office}}."
-    },
-    "transfer": {
-      "title": "Open cases to transfer ({{count}})",
-      "hint": "Choose the doctor who takes over these cases. Closed and invoiced cases are not moved.",
-      "defaultTarget": "Transfer all open cases to",
-      "chooseDoctor": "Choose a doctor",
-      "sameAsAll": "Same as above",
-      "caseTarget": "Doctor for case {{number}}",
-      "lab": "Lab: {{name}}"
-    },
-    "staying": {
-      "title": "Cases that stay with {{name}} ({{count}})",
-      "hint": "These cases are in a late stage or have finished or invoiced work, so they are not moved. An automatic case note records that they stay with {{name}}.",
-      "lateStage": "Late stage",
-      "mixed": "Open and finished work"
-    },
-    "closedCount": "Closed cases that are not affected: {{count}}",
-    "noOpenCases": "There are no open cases to transfer.",
-    "reason": {
-      "label": "Reason (optional)",
-      "placeholder": "Added to the audit record"
-    },
-    "cancel": "Cancel",
-    "working": "Working…",
-    "confirm": {
-      "self": "Leave office",
-      "admin": "Remove member"
-    },
-    "errors": {
-      "generic": "Something went wrong. Please try again.",
-      "stale": "The open cases changed. Review the list again.",
-      "invalidTarget": "Choose an active doctor in this office."
-    },
-    "success": {
-      "title": "Removed",
-      "self": "You have left {{office}}.",
-      "admin": "{{name}} was removed from {{office}}.",
-      "transferred": "{{count}} cases were transferred."
-    }
-  },
-  "timezone": {
-    "label": "Time zone",
-    "comingSoon": "Timezone selection is coming soon",
-    "savedTitle": "Time zone updated",
-    "saveFailed": "Could not update the time zone",
-    "search": "Search time zones",
-    "noResults": "No time zone found.",
-    "common": "Common time zones",
-    "all": "All time zones"
-  },
   "productImport": {
     "button": "Import Products",
     "title": "Import products",
@@ -798,5 +701,102 @@
         "show_jaw_photo": "Jaw photo shown"
       }
     }
+  },
+  "connections": {
+    "hold": {
+      "badgeConnected": "Connected",
+      "badgeOnHold": "On Hold",
+      "badgeOnHoldByYou": "On Hold by you",
+      "badgeOnHoldByLab": "On Hold by Lab",
+      "badgeOnHoldByOffice": "On Hold by Office",
+      "hold": "Hold",
+      "resume": "Resume",
+      "requestResume": "Request to Resume",
+      "requested": "Requested {{date}}",
+      "requestAvailableAt": "You can send another request after {{date}}.",
+      "holdTitle": "Hold connection: no new slips",
+      "changeStatus": "Change connection status",
+      "confirmHold": "Put this {{partner}} connection on hold?\n\nNo new slips can be created for this connection until you resume it. Existing slips, billing and history stay available.",
+      "holdSuccessTitle": "Connection on hold",
+      "holdSuccessDescription": "No new slips can be created with this {{partner}} until you resume.",
+      "holdErrorTitle": "Could not hold connection",
+      "resumeSuccessTitle": "Connection resumed",
+      "resumeSuccessDescription": "New slips can be created with this {{partner}} again.",
+      "resumeErrorTitle": "Could not resume connection",
+      "requestSuccessTitle": "Resume request sent",
+      "requestSuccessDescription": "The {{partner}} has been asked to resume the connection.",
+      "requestErrorTitle": "Could not send resume request",
+      "tryAgain": "Please try again.",
+      "partnerLab": "lab",
+      "partnerOffice": "office",
+      "partnerGeneric": "partner",
+      "slipCreateBlockedTitle": "Connection on hold"
+    }
+  },
+  "offboarding": {
+    "title": {
+      "self": "Leave {{office}}",
+      "admin": "Remove {{name}} from {{office}}"
+    },
+    "description": {
+      "self": "You will lose access to {{office}}. Your account, history and other organizations stay as they are.",
+      "admin": "{{name}} will lose access to {{office}}. Their account, history and other organizations stay as they are."
+    },
+    "loading": "Checking open cases…",
+    "loadError": "Could not load the open cases.",
+    "retry": "Try again",
+    "blockers": {
+      "last_admin": "This is the last admin of {{office}}. Make another member an admin first.",
+      "no_eligible_target": "There is no other active doctor in {{office}} to take over the open cases. Invite a doctor first.",
+      "already_offboarded": "This member has already been removed from {{office}}."
+    },
+    "transfer": {
+      "title": "Open cases to transfer ({{count}})",
+      "hint": "Choose the doctor who takes over these cases. Closed and invoiced cases are not moved.",
+      "defaultTarget": "Transfer all open cases to",
+      "chooseDoctor": "Choose a doctor",
+      "sameAsAll": "Same as above",
+      "caseTarget": "Doctor for case {{number}}",
+      "lab": "Lab: {{name}}"
+    },
+    "staying": {
+      "title": "Cases that stay with {{name}} ({{count}})",
+      "hint": "These cases are in a late stage or have finished or invoiced work, so they are not moved. An automatic case note records that they stay with {{name}}.",
+      "lateStage": "Late stage",
+      "mixed": "Open and finished work"
+    },
+    "closedCount": "Closed cases that are not affected: {{count}}",
+    "noOpenCases": "There are no open cases to transfer.",
+    "reason": {
+      "label": "Reason (optional)",
+      "placeholder": "Added to the audit record"
+    },
+    "cancel": "Cancel",
+    "working": "Working…",
+    "confirm": {
+      "self": "Leave office",
+      "admin": "Remove member"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "stale": "The open cases changed. Review the list again.",
+      "invalidTarget": "Choose an active doctor in this office."
+    },
+    "success": {
+      "title": "Removed",
+      "self": "You have left {{office}}.",
+      "admin": "{{name}} was removed from {{office}}.",
+      "transferred": "{{count}} cases were transferred."
+    }
+  },
+  "timezone": {
+    "label": "Time zone",
+    "comingSoon": "Timezone selection is coming soon",
+    "savedTitle": "Time zone updated",
+    "saveFailed": "Could not update the time zone",
+    "search": "Search time zones",
+    "noResults": "No time zone found.",
+    "common": "Common time zones",
+    "all": "All time zones"
   }
 }
