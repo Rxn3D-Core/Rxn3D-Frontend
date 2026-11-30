@@ -43,6 +43,11 @@
     "loginButton": "Anmelden",
     "loggingIn": "Anmeldung läuft..."
   },
+  "panelAccess": {
+    "title": "Keine Berechtigung",
+    "body": "Sie haben keine Berechtigung, diese Seite aufzurufen.",
+    "goToDashboard": "Zum Dashboard"
+  },
   "labProfile": {
     "title": "Laborprofil verwalten",
     "labId": "Labor-ID",

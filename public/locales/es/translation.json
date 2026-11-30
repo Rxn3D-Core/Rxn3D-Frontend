@@ -326,6 +326,11 @@
   "Previous page": "Página anterior",
   "Go to page": "Ir a la página",
   "Next page": "Página siguiente",
+  "panelAccess": {
+    "title": "Sin permiso",
+    "body": "No tienes permiso para acceder a esta página.",
+    "goToDashboard": "Ir al panel"
+  },
   "productModal": {
     "addProduct": "Agregar producto",
     "productDetails": "Detalles del producto",

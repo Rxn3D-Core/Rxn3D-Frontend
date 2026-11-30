@@ -43,6 +43,11 @@
     "loginButton": "登录",
     "loggingIn": "登录中..."
   },
+  "panelAccess": {
+    "title": "无权限",
+    "body": "您无权访问此页面。",
+    "goToDashboard": "前往仪表板"
+  },
   "labProfile": {
     "title": "管理实验室资料",
     "labId": "实验室ID",
