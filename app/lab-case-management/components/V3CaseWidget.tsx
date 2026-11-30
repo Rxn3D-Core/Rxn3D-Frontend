@@ -39,6 +39,7 @@ interface Props {
   selectAllChecked: boolean | "indeterminate"
   onSelectAll: () => void
   onSelectRow: (id: number) => void
+  onClearSelection: () => void
   rowActions: V2RowActions
   canPrintStatement: (row: V2CaseRowData) => boolean
   canSendBack: (row: V2CaseRowData) => boolean
@@ -134,6 +135,16 @@ export function V3CaseWidget(props: Props) {
             Print Paper slip
           </button>
           */}
+          <div className="ml-auto flex items-center gap-2">
+            <span className="text-sm text-blue-700">{props.selected.length} selected</span>
+            <button
+              type="button"
+              className="rounded px-2 py-1 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+              onClick={props.onClearSelection}
+            >
+              Clear
+            </button>
+          </div>
         </div>
       )}
       <V3CaseTable
