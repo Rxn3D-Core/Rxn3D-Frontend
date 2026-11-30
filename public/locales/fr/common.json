@@ -43,6 +43,11 @@
     "loginButton": "Connexion",
     "loggingIn": "Connexion en cours..."
   },
+  "panelAccess": {
+    "title": "Aucune autorisation",
+    "body": "Vous n'avez pas l'autorisation d'accéder à cette page.",
+    "goToDashboard": "Aller au tableau de bord"
+  },
   "labProfile": {
     "title": "Gérer le profil du laboratoire",
     "labId": "ID du laboratoire",
@@ -273,10 +278,5 @@
     "noResults": "Aucun fuseau horaire trouvé.",
     "common": "Fuseaux horaires courants",
     "all": "Tous les fuseaux horaires"
-  },
-  "panelAccess": {
-    "title": "Aucune autorisation",
-    "body": "Vous n'avez pas l'autorisation d'accéder à cette page.",
-    "goToDashboard": "Aller au tableau de bord"
   }
 }

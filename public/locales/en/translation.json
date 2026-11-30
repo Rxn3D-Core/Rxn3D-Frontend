@@ -508,6 +508,11 @@
     "product": "Product",
     "Delete": "Delete",
     "Cancel": "Cancel",
+  "panelAccess": {
+    "title": "No permission",
+    "body": "You don't have permission to access this page.",
+    "goToDashboard": "Go to dashboard"
+  },
   "statementSettings": {
     "title": "Statements settings",
     "saved": "Statement settings saved",
@@ -683,10 +688,5 @@
     "noResults": "No time zone found.",
     "common": "Common time zones",
     "all": "All time zones"
-  },
-  "panelAccess": {
-    "title": "No permission",
-    "body": "You don't have permission to access this page.",
-    "goToDashboard": "Go to dashboard"
   }
 }
