@@ -33,6 +33,10 @@ export interface ChargeNowArchCandidate {
   /** Product price from the slip payload; used when the library has no grade price. */
   slipProductPrice: number
   addons: ChargeNowAddonLine[]
+  /** Library stage id the arch is currently on; used to limit prompts to stages reached. */
+  currentStageId: number | null
+  /** Stage name fallback when stage id is unavailable. */
+  currentStageName: string
 }
 
 function str(value: unknown): string {
@@ -80,6 +84,8 @@ export function chargeNowCandidateFromSlipProduct(apiProduct: unknown): ChargeNo
     type?: unknown
     product?: { id?: unknown; name?: unknown; price?: unknown }
     grade?: { id?: unknown; name?: unknown }
+    stage?: { id?: unknown; name?: unknown }
+    stage_name?: unknown
     price?: unknown
     addons?: unknown
     add_ons?: unknown
@@ -94,6 +100,8 @@ export function chargeNowCandidateFromSlipProduct(apiProduct: unknown): ChargeNo
     gradeName: str(p.grade?.name),
     slipProductPrice: toMoney(p.price ?? p.product?.price),
     addons: slipAddonLines(p.addons ?? p.add_ons),
+    currentStageId: positiveId(p.stage?.id),
+    currentStageName: str(p.stage?.name) || str(p.stage_name),
   }
 }
 
@@ -150,18 +158,36 @@ export function chargeNowBasePrice(candidate: ChargeNowArchCandidate, library: C
   return roundMoney(candidate.slipProductPrice)
 }
 
-/** Active library stages whose price for the slip's grade (else the stage price) is $0 or unset, in sequence order. */
+/**
+ * Active library stages whose price for the slip's grade (else the stage price) is $0 or unset, in sequence order.
+ * When the candidate carries a current stage, only stages up to and including that stage are shown (the arch can only
+ * be charged for stages it has actually reached).
+ */
 export function chargeNowStagePrompts(
   candidate: ChargeNowArchCandidate,
   library: ChargeNowLibraryProduct | null,
 ): ChargeNowStagePrompt[] {
   if (!library || !Array.isArray(library.stages)) return []
+
+  // Find the sequence ceiling from the stage the arch is currently on.
+  let maxSequence = Number.MAX_SAFE_INTEGER
+  if (candidate.currentStageId || candidate.currentStageName) {
+    const currentLibStage = library.stages.find((s) => {
+      const id = positiveId(s.stage_id ?? s.id)
+      if (candidate.currentStageId && id) return id === candidate.currentStageId
+      return str(s.name).toLowerCase() === candidate.currentStageName.toLowerCase()
+    })
+    if (currentLibStage) maxSequence = Number(currentLibStage.sequence) || 0
+  }
+
   const out: ChargeNowStagePrompt[] = []
   for (const stage of library.stages) {
     const stageId = positiveId(stage.stage_id ?? stage.id)
     const stageName = str(stage.name)
     if (!stageId || !stageName) continue
     if (str(stage.status).toLowerCase() === "inactive") continue
+    const seq = Number(stage.sequence) || 0
+    if (seq > maxSequence) continue
     const gradeRow = candidate.gradeId
       ? (library.stage_grade_details ?? []).find(
           (d) => positiveId(d.stage_id) === stageId && positiveId(d.grade_id) === candidate.gradeId,
@@ -170,7 +196,7 @@ export function chargeNowStagePrompts(
     const price = gradeRow && gradeRow.price != null && gradeRow.price !== "" ? toMoney(gradeRow.price) : toMoney(stage.price)
     if (price > 0) continue
     if (out.some((s) => s.stageId === stageId)) continue
-    out.push({ stageId, stageName, sequence: Number(stage.sequence) || 0 })
+    out.push({ stageId, stageName, sequence: seq })
   }
   return out.sort((a, b) => a.sequence - b.sequence || a.stageId - b.stageId)
 }
@@ -199,11 +225,15 @@ export function hasInvalidStageInput(inputs: Record<number, string>): boolean {
   return Object.values(inputs).some((raw) => Number.isNaN(parseMoneyInput(raw)))
 }
 
-/** Calculated total: base + add-ons + entered stage prices. */
-export function chargeNowTotal(base: number, addons: ChargeNowAddonLine[], stagePrices: Record<string, number>): number {
+/**
+ * Calculated total: add-ons + entered stage prices.
+ * The base product price is shown in the item table for reference but is NOT charged — only the
+ * stages the arch actually reached are billed (plus any add-ons ordered with the product).
+ */
+export function chargeNowTotal(addons: ChargeNowAddonLine[], stagePrices: Record<string, number>): number {
   const addonSum = addons.reduce((sum, a) => sum + a.total, 0)
   const stageSum = Object.values(stagePrices).reduce((sum, v) => sum + v, 0)
-  return roundMoney(base + addonSum + stageSum)
+  return roundMoney(addonSum + stageSum)
 }
 
 export function buildChargeNowPayload(params: {
