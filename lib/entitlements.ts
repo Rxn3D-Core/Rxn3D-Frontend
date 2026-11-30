@@ -25,6 +25,7 @@ export const FEATURE_KEYS = {
   slipSettings: "slip.settings",
   systemSettings: "system.settings",
   trackingCasePan: "tracking.case_pan",
+  trackingCaseLocation: "tracking.case_location",
   trackingDriverScanning: "tracking.driver_scanning",
   slipPaperSlip: "slip.paper_slip",
   slipVirtualSlip: "slip.virtual_slip",
@@ -109,6 +110,17 @@ export function hasFeature(
   if (typeof value === "number") return value > 0
   if (value === "unlimited") return true
   return !["", "none", "false", "0", null, undefined].includes(value as string)
+}
+
+/**
+ * True only when the loaded entitlements include the feature and it is off. Unknown (still
+ * loading, office profiles without a lab context) stays visible; the API remains the gate.
+ */
+export function isFeatureOff(
+  features: Record<string, EntitlementRow>,
+  key: string,
+): boolean {
+  return Boolean(features[key]) && !hasFeature(features, key)
 }
 
 export const PLAN_ERROR_CODES = ["plan_limit_exceeded", "feature_not_available", "addon_not_available"] as const

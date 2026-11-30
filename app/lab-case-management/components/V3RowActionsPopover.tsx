@@ -1,5 +1,6 @@
 "use client"
 
+import { usePlanCapabilities } from "@/hooks/use-plan-capabilities"
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Loader2 } from "lucide-react"
@@ -36,6 +37,7 @@ export const V3RowActionsPopover = forwardRef<HTMLDivElement, Props>(function V3
   { row, actions, canPrintStatement, canSendBack, canEditSlip = true, canCancelCase = true, canDeleteCase = true, allowDriverActions = true, allowRush = true, allowUndoLocation = false, onClose, variant },
   ref,
 ) {
+  const { showPickupDropoff, showDriverScanning } = usePlanCapabilities()
   const allowEditSlipAllLocations = useBetaFeature(BETA_FEATURE_KEYS.editSlipAllLocations)
   const visibility = useMemo(
     () =>
@@ -51,8 +53,10 @@ export const V3RowActionsPopover = forwardRef<HTMLDivElement, Props>(function V3
         allowDriverActions,
         allowUndoLocation,
         allowEditSlipAllLocations,
+        allowPickupDropoff: showPickupDropoff,
+        allowDriverLabel: showDriverScanning,
       }),
-    [row.locationId, row.location, row.status, canPrintStatement, canEditSlip, canCancelCase, canDeleteCase, allowRush, allowDriverActions, allowUndoLocation, allowEditSlipAllLocations]
+    [row.locationId, row.location, row.status, canPrintStatement, canEditSlip, canCancelCase, canDeleteCase, allowRush, allowDriverActions, allowUndoLocation, allowEditSlipAllLocations, showPickupDropoff, showDriverScanning]
   )
 
   const [printing, setPrinting] = useState(false)

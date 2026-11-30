@@ -1,10 +1,11 @@
 "use client"
 
 import { useEntitlements } from "@/contexts/entitlement-context"
-import { FEATURE_KEYS } from "@/lib/entitlements"
+import { FEATURE_KEYS, isFeatureOff } from "@/lib/entitlements"
 
 export function usePlanCapabilities() {
-  const { hasFeature, payload, trial, usage, isLoading, refetch } = useEntitlements()
+  const { hasFeature, features, payload, trial, usage, isLoading, refetch } = useEntitlements()
+  const isOn = (key: string) => !isFeatureOff(features, key) || hasFeature(key)
 
   return {
     isLoading,
@@ -21,6 +22,10 @@ export function usePlanCapabilities() {
     can3dViewer: hasFeature(FEATURE_KEYS.tools3dViewer),
     canAdvancedAttachments: hasFeature(FEATURE_KEYS.attachmentsAdvanced),
     canDriverScanning: hasFeature(FEATURE_KEYS.trackingDriverScanning),
+    /** Pick up / drop off actions. Hidden only when the plan has it switched off. */
+    showPickupDropoff: isOn(FEATURE_KEYS.trackingCaseLocation),
+    /** Driver QR scanning and driver slip / label actions. Hidden only when switched off. */
+    showDriverScanning: isOn(FEATURE_KEYS.trackingDriverScanning),
     canCustomRoles: hasFeature(FEATURE_KEYS.accessCustomRoles),
     canGlobalLibraryImport: hasFeature(FEATURE_KEYS.productGlobalLibraryImport),
     hasFullDashboard: hasFeature(FEATURE_KEYS.reportsDashboard, "full"),

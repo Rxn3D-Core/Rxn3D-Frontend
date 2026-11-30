@@ -15,6 +15,7 @@ import {
 import { zonedNow } from "@/lib/timezone/index"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 import { slipIsInOffice, slipShowsPickupDropoff } from "@/lib/slip-location"
+import { usePlanCapabilities } from "@/hooks/use-plan-capabilities"
 import { isOfficeCustomerContext } from "@/lib/role-utils"
 import { SlipListingStatusBadge } from "@/components/slip-listing/SlipListingStatusBadge"
 import { SlipListingVsIcon } from "@/components/slip-listing/SlipListingVsIcon"
@@ -192,6 +193,7 @@ function openVirtualSlipFromRow(
 }
 
 export function V3CaseTable(props: Props) {
+  const { showPickupDropoff } = usePlanCapabilities()
   // Mobile-only: the card kebab taps open a bottom sheet for this row. Desktop
   // shows all action icons inline, always, so it needs no popover state.
   const [popoverRow, setPopoverRow] = useState<number | null>(null)
@@ -437,7 +439,7 @@ export function V3CaseTable(props: Props) {
                         : !officeProfile
                         ? canMarkReadyToSend(row)
                           ? "readyToSend"
-                          : isPickupDropoffLocation(row)
+                          : showPickupDropoff && isPickupDropoffLocation(row)
                             ? "driverHistory"
                             : null
                         : null
@@ -815,6 +817,7 @@ function DesktopCell({
   virtualSlipHref: string
   openSlipLabel: string
 }) {
+  const { showPickupDropoff } = usePlanCapabilities()
   const cellWidth = column.width
   // Avoid pointer-events-none on <td> — Safari can send those clicks to the wrong row.
   if (column.key === "patient") {
@@ -920,7 +923,7 @@ function DesktopCell({
       : allowDriverActions
         ? canMarkReadyToSend(row)
           ? "readyToSend"
-          : isPickupDropoffLocation(row)
+          : showPickupDropoff && isPickupDropoffLocation(row)
             ? "driverHistory"
             : null
         : null

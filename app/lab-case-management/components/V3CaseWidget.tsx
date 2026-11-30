@@ -1,5 +1,6 @@
 "use client"
 
+import { usePlanCapabilities } from "@/hooks/use-plan-capabilities"
 import type { ReactNode } from "react"
 import { useEffect, useState } from "react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -80,6 +81,7 @@ interface Props {
 }
 
 export function V3CaseWidget(props: Props) {
+  const { showDriverScanning } = usePlanCapabilities()
   const pages = getPaginationPages(props.currentPage, props.totalPages)
   const firstEntry = props.totalCount === 0 ? 0 : (props.currentPage - 1) * props.itemsPerPage + 1
   const lastEntry = Math.min(props.currentPage * props.itemsPerPage, props.totalCount)
@@ -117,7 +119,7 @@ export function V3CaseWidget(props: Props) {
       {props.selected.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-blue-200 bg-blue-50 px-4 py-3">
           <span className="mr-1 text-sm font-semibold text-blue-700">Bulk actions:</span>
-          {!props.officeProfile && (
+          {!props.officeProfile && showDriverScanning && (
             <button
               type="button"
               className="rounded px-2 py-1 text-sm text-blue-700 hover:bg-blue-100"
