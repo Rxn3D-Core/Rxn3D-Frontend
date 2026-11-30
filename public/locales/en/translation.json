@@ -913,6 +913,7 @@
       "item": "Item",
       "price": "Price",
       "stagePrice": "Enter price for {{stage}}",
+      "stagePricesDescription": "Enter price for the following stages",
       "total": "Total to charge",
       "resetTotal": "Use {{total}}",
       "invalidAmount": "Enter a valid amount (0 or more, up to 2 decimals).",
