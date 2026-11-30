@@ -15,6 +15,7 @@ import {
 import { zonedNow } from "@/lib/timezone/index"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 import { slipIsInOffice, slipShowsPickupDropoff } from "@/lib/slip-location"
+import { usePlanCapabilities } from "@/hooks/use-plan-capabilities"
 import { isOfficeCustomerContext } from "@/lib/role-utils"
 import { SlipListingStatusBadge } from "@/components/slip-listing/SlipListingStatusBadge"
 import { SlipListingVsIcon } from "@/components/slip-listing/SlipListingVsIcon"
@@ -425,7 +426,7 @@ export function V3CaseTable(props: Props) {
                         : !officeProfile
                         ? canMarkReadyToSend(row)
                           ? "readyToSend"
-                          : isPickupDropoffLocation(row)
+                          : showPickupDropoff && isPickupDropoffLocation(row)
                             ? "driverHistory"
                             : null
                         : null
@@ -803,6 +804,7 @@ function DesktopCell({
   virtualSlipHref: string
   openSlipLabel: string
 }) {
+  const { showPickupDropoff } = usePlanCapabilities()
   const cellWidth = column.width
   // Avoid pointer-events-none on <td> — Safari can send those clicks to the wrong row.
   if (column.key === "patient") {

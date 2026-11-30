@@ -127,7 +127,7 @@ interface Location {
 
 export function Header({ toggleSidebar, onNewSlip }: HeaderProps) {
   const { user, logout, updateSessionUser, isSuperadmin, hasPermission, hasAnyPermission, setCustomerId, selectedCustomerId, isActingAsLabAdmin, exitLabContext, profileRole } = useAuth()
-  const { canDriverScanning } = usePlanCapabilities()
+  const { canDriverScanning, showPickupDropoff } = usePlanCapabilities()
   const [scannerState, setScannerState] = useState<ScannerState>({
     isOpen: false,
   })
@@ -481,7 +481,7 @@ export function Header({ toggleSidebar, onNewSlip }: HeaderProps) {
           },
           // Lab + driver always get location-based pickup/drop-off in the chooser.
           // Office never does. API still enforces pickup_drop_off on submit.
-          canPickupDropoff: audience === "lab" || audience === "driver",
+          canPickupDropoff: showPickupDropoff && (audience === "lab" || audience === "driver"),
         })
         setQrChooserActions(actions)
       } catch (error) {
@@ -500,7 +500,7 @@ export function Header({ toggleSidebar, onNewSlip }: HeaderProps) {
         setQrChooserIdentifying(false)
       }
     },
-    [userRoles, profileRole, toast],
+    [userRoles, profileRole, toast, showPickupDropoff],
   )
 
   const handleQrChooserSelect = useCallback(

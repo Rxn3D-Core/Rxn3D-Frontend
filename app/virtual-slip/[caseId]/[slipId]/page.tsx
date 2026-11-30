@@ -51,6 +51,7 @@ import { VirtualSlipNotes } from "@/components/virtual-slip/VirtualSlipNotes";
 import { VirtualSlipCenterActions } from "@/components/virtual-slip/VirtualSlipCenterActions";
 import { VirtualSlipToolbarRow } from "@/components/virtual-slip/VirtualSlipToolbarRow";
 import DriverHistoryModal from "@/components/driver-history-modal";
+import { usePlanCapabilities } from "@/hooks/use-plan-capabilities";
 import ReadyToSendModal from "@/components/ready-to-send-modal";
 import ChangeDateModal from "@/components/change-date-modal";
 import { SlipDriverHistoryViewModal } from "@/components/slip-driver-history-view-modal";
@@ -165,6 +166,7 @@ export default function VirtualSlipV2Page() {
   }, []);
 
   const canRunLabDriverActions = isLabSlipUserRole(userRole);
+  const { showPickupDropoff } = usePlanCapabilities();
   // Office profiles can see rush status on the slip but must not submit/remove
   // rush here — only during slip creation. Match office listing `allowRush={false}`.
   const canRushFromVirtualSlip =
@@ -911,7 +913,8 @@ export default function VirtualSlipV2Page() {
 
   const pickupDropoffAction = slipPickupDropoffAction(slipLocationRef);
   const showReadyToSendFab = slipCanReadyToSend(slipLocationRef);
-  const showPickupDropoffFab = slipShowsPickupDropoff(slipLocationRef);
+  const showPickupDropoffFab =
+    showPickupDropoff && slipShowsPickupDropoff(slipLocationRef);
 
   return (
     <div className="flex min-h-full flex-col bg-white">
