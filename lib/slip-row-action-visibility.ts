@@ -51,6 +51,10 @@ export type SlipRowActionVisibilityInput = SlipLocationRef & {
    * office, change delivery date). Office profiles cannot run them. Defaults true.
    */
   allowDriverActions?: boolean;
+  /** Plan has Case location tracking (pick up / drop off). Default true. */
+  allowPickupDropoff?: boolean;
+  /** Plan has Driver scanning and driver label. Default true. */
+  allowDriverLabel?: boolean;
   /** Lab admin (or superadmin as lab) may undo one location step. Defaults false. */
   allowUndoLocation?: boolean;
   /**
@@ -95,7 +99,9 @@ export function resolveSlipRowActionVisibility(
   const canReadyToSend =
     allowDriverActions && slipCanReadyToSend(ref) && !caseCancelled;
   const showLocation =
-    allowDriverActions && (canReadyToSend || slipShowsPickupDropoff(ref));
+    allowDriverActions &&
+    (canReadyToSend ||
+      (input.allowPickupDropoff !== false && slipShowsPickupDropoff(ref)));
   const canEditAtLocation = slipInLab || allowEditSlipAllLocations;
 
   return {
@@ -114,7 +120,7 @@ export function resolveSlipRowActionVisibility(
     editSlip: canEditAtLocation && !caseCancelled && !caseDeleted && canEditSlip,
     deleteSlip: !caseDeleted && canDeleteCase,
     restoreSlip: caseDeleted && canDeleteCase,
-    printDriverLabel: allowDriverActions,
+    printDriverLabel: allowDriverActions && input.allowDriverLabel !== false,
     printStatement: canPrintStatement && !caseCancelled && !caseDeleted,
     undoLocation:
       allowUndoLocation &&

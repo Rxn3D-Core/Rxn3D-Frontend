@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
+import { usePlanCapabilities } from "@/hooks/use-plan-capabilities";
 import { getActiveLandingPath } from "@/lib/auth/post-login-landing";
 import { useSlipContext } from "@/app/lab-case-management/SlipContext";
 import { useToast } from "@/hooks/use-toast";
@@ -48,6 +49,8 @@ export function DriverQrLanding({ caseId, slipIds }: DriverQrLandingProps) {
   const { scanQrCode, clearDriverSession, readyToSend } = useSlipContext();
   const { toast } = useToast();
   const router = useRouter();
+  // Pick up / drop off from a QR code needs both plan features.
+  const { showPickupDropoff, showDriverScanning } = usePlanCapabilities();
 
   const [qrScanData, setQrScanData] = useState<QRScanResponse | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -302,7 +305,11 @@ export function DriverQrLanding({ caseId, slipIds }: DriverQrLandingProps) {
         patientName={identify?.patientName}
         location={identify?.location}
         officeLabel={identify?.officeLabel}
-        actions={chooserActions}
+        actions={
+          showPickupDropoff && showDriverScanning
+            ? chooserActions
+            : chooserActions.filter((a) => a.id !== "pickup" && a.id !== "dropoff")
+        }
         onSelect={handleChooserSelect}
         onClose={() => {
           if (chooserLoading || chooserIdentifying) return;
