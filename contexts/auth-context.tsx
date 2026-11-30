@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef, ty
 import { redirect, useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { clearSessionStorage } from "@/lib/clear-session-storage"
+import { clearSlipListingSelections } from "@/lib/slip-listing-selection"
 import { clearDriverQrLocalSession } from "@/lib/driver-qr-scan"
 import { isCustomerProfileOnboardingWizardComplete } from "@/lib/customer-onboarding-complete"
 import { getActiveLandingPath, getPostLoginLandingPath } from "@/lib/auth/post-login-landing"
@@ -1576,6 +1577,7 @@ if (shouldSeeMultiLocation && hasMultipleLocations) {
           persistAccessTokenExpiry(result.token)
           setCookie("token", result.token)
           setCookie("auth_token", result.token)
+          if (localStorage.getItem("customerId") !== String(customerId)) clearSlipListingSelections()
           localStorage.setItem("customerId", String(customerId))
           setSelectedCustomerId(customerId)
           setToken(result.token)
