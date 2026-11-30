@@ -193,6 +193,7 @@ function openVirtualSlipFromRow(
 }
 
 export function V3CaseTable(props: Props) {
+  const { showPickupDropoff } = usePlanCapabilities()
   // Mobile-only: the card kebab taps open a bottom sheet for this row. Desktop
   // shows all action icons inline, always, so it needs no popover state.
   const [popoverRow, setPopoverRow] = useState<number | null>(null)
@@ -922,7 +923,7 @@ function DesktopCell({
       : allowDriverActions
         ? canMarkReadyToSend(row)
           ? "readyToSend"
-          : isPickupDropoffLocation(row)
+          : showPickupDropoff && isPickupDropoffLocation(row)
             ? "driverHistory"
             : null
         : null
