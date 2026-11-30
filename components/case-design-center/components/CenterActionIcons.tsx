@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { DollarSign } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { SLIP_HOLD_REQUIRES_IN_LAB_MESSAGE } from "@/lib/slip-location";
@@ -168,25 +167,8 @@ export function CenterActionIcons({
     ),
   });
 
-  // No bundled glyph for this action: a Lucide icon in a ring sized like the row's SVG glyphs.
-  const chargeNowIconDef = (onClick: () => void): CenterRowIconDef => ({
-    key: "charge-now",
-    label: "Charge now",
-    onClick,
-    node: (
-      <span
-        role="img"
-        aria-label="Charge now"
-        data-testid="virtual-slip-charge-now"
-        className={cn(
-          "flex items-center justify-center rounded-full border-[3px] border-[#3B8BC9] text-[#3B8BC9]",
-          virtualSlipIconSizing ? VIRTUAL_SLIP_ICON_CLASS : LEGACY_ICON_CLASS
-        )}
-      >
-        <DollarSign className="h-1/2 w-1/2" strokeWidth={2.5} aria-hidden />
-      </span>
-    ),
-  });
+  const chargeNowIconDef = (onClick: () => void): CenterRowIconDef =>
+    rowIcon("charge-now", "Charge now", "charge-now.svg", onClick);
 
   const primaryRowDefs: CenterRowIconDef[] = [
     rowIcon("edit-stage", "Edit slip", "edit-stage.svg", onEditGeneral),
