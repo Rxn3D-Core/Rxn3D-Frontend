@@ -35,9 +35,12 @@ interface CreateGradeModalProps {
   onSave?: (data: Partial<GradePayload>) => Promise<void>
   role?: string // Add role prop
   isCopying?: boolean // Flag to indicate if we're copying a grade
+  /** RXN-156: called instead of saving when an edit sets the grade Inactive; the caller runs `save` */
+  onDeactivate?: (grade: { id: number; name: string }, save: () => Promise<boolean>) => void | Promise<void>
+  isCheckingUsage?: boolean
 }
 
-export function CreateGradeModal({ isOpen, onClose, editingGrade, editId, onSave, role, isCopying = false }: CreateGradeModalProps) {
+export function CreateGradeModal({ isOpen, onClose, editingGrade, editId, onSave, role, isCopying = false, onDeactivate, isCheckingUsage = false }: CreateGradeModalProps) {
   const { createGrade, updateGrade, fetchGradeDetail, isLoading } = useGrades()
 
   const defaultFormData = {
@@ -241,6 +244,8 @@ export function CreateGradeModal({ isOpen, onClose, editingGrade, editId, onSave
   }
 
   const handleAttemptClose = () => {
+    // A pending usage check would otherwise save after the user closed the modal
+    if (isCheckingUsage) return
     if (hasChanges) {
       setShowDiscardDialog(true)
     } else {
@@ -351,16 +356,26 @@ export function CreateGradeModal({ isOpen, onClose, editingGrade, editId, onSave
           delete finalPayload.image
         }
         
-        const success = await updateGrade(gradeId, finalPayload)
-        if (success) {
-          setHasChanges(false)
-          onClose()
-          // Call onSave callback if provided (for additional actions)
-          if (onSave) {
-            await onSave(finalPayload)
+        const save = async () => {
+          const success = await updateGrade(gradeId, finalPayload)
+          if (success) {
+            setHasChanges(false)
+            onClose()
+            // Call onSave callback if provided (for additional actions)
+            if (onSave) {
+              await onSave(finalPayload)
+            }
+          } else {
+            console.error("Failed to update grade. updateGrade returned false.")
           }
+          return success
+        }
+
+        const isDeactivating = initialFormData.status !== "Inactive" && finalPayload.status === "Inactive"
+        if (isDeactivating && onDeactivate) {
+          await onDeactivate({ id: gradeId, name: initialFormData.name || finalPayload.name }, save)
         } else {
-          console.error("Failed to update grade. updateGrade returned false.")
+          await save()
         }
       } else {
         // Create new grade
@@ -582,10 +597,12 @@ export function CreateGradeModal({ isOpen, onClose, editingGrade, editId, onSave
             </Button>
             <Button
               onClick={handleSave}
-              disabled={!isFormValid || isLoading || isDetailLoading || shouldDisableFields}
+              disabled={!isFormValid || isLoading || isCheckingUsage || isDetailLoading || shouldDisableFields}
               className="bg-[#1162a8] hover:bg-[#0d4d87] disabled:opacity-50"
             >
-              {isLoading 
+              {isCheckingUsage
+                ? "Checking products..."
+                : isLoading 
                 ? (isCopying ? "Copying..." : (editingGrade || fetchedGrade) ? "Saving..." : "Creating...") 
                 : (isCopying ? "Copy Grade" : (editingGrade || fetchedGrade) ? "Save Changes" : "Save Grade")}
             </Button>
