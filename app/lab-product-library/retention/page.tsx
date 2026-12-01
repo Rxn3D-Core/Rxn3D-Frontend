@@ -11,6 +11,8 @@ import { CreateRetentionModal } from "@/components/product-management/create-ret
 import { LinkRetentionOptionModal } from "@/components/product-management/link-retention-option-modal"
 import { LinkRetentionModal } from "@/components/product-management/link-retention-modal"
 import { DeleteConfirmationModal } from "@/components/ui/delete-confirmation-modal"
+import { WarningActionModal } from "@/components/ui/warning-action-modal"
+import { useItemUsageGuard } from "@/hooks/use-item-usage-guard"
 import { LoadingDots } from "@/components/ui/loading-dots"
 import { useRetention } from "@/contexts/product-retention-context"
 import { useLanguage } from "@/contexts/language-context"
@@ -104,10 +106,10 @@ export default function RetentionPage() {
 
   const { updateRetention } = useRetention()
   const { toast } = useToast()
+  const usageGuard = useItemUsageGuard("retention-type")
 
-  const handleStatusToggle = async (id: number, currentStatus: 'Active' | 'Inactive') => {
+  const setRetentionStatus = async (id: number, newStatus: 'Active' | 'Inactive') => {
     try {
-      const newStatus = currentStatus === 'Active' ? 'Inactive' : 'Active'
       const success = await updateRetention(id, { status: newStatus })
       
       if (success) {
@@ -116,13 +118,29 @@ export default function RetentionPage() {
           description: `Retention status updated to ${newStatus}`,
         })
       }
+      return success
     } catch (error: any) {
       toast({
         title: "Error",
         description: error.message || "Failed to update retention status",
         variant: "destructive",
       })
+      return false
     }
+  }
+
+  const handleStatusToggle = (id: number, currentStatus: 'Active' | 'Inactive') => {
+    if (currentStatus !== 'Active') {
+      void setRetentionStatus(id, 'Active')
+      return
+    }
+    // RXN-158: warn first when products use this retention type
+    void usageGuard.requestAction({
+      itemId: id,
+      itemName: retentions.find((r) => r.id === id)?.name || "",
+      action: "deactivate",
+      run: () => setRetentionStatus(id, 'Inactive'),
+    })
   }
 
   function handleEdit(retention: any): void {
@@ -131,8 +149,23 @@ export default function RetentionPage() {
   }
 
   function handleDelete(retentionId: number): void {
-    setDeleteRetentionId(retentionId)
-    setShowDeleteModal(true)
+    void usageGuard.requestAction({
+      itemId: retentionId,
+      itemName: retentions.find((r) => r.id === retentionId)?.name || "",
+      action: "delete",
+      run: () => deleteOne(retentionId),
+      // Not used by any product: confirm as before
+      onNotUsed: () => {
+        setDeleteRetentionId(retentionId)
+        setShowDeleteModal(true)
+      },
+    })
+  }
+
+  const deleteOne = async (retentionId: number) => {
+    const success = await deleteRetention(retentionId)
+    setSelectedRetentions((prev) => prev.filter((id) => id !== retentionId.toString()))
+    return success
   }
 
   const handleBulkDelete = () => {
@@ -432,6 +465,7 @@ export default function RetentionPage() {
           setEditRetention(null)
         }}
         retention={editRetention}
+        {...usageGuard.editGuard}
       />
       <DeleteConfirmationModal
         isOpen={showDeleteModal}
@@ -457,6 +491,7 @@ export default function RetentionPage() {
         }}
         context="lab"
       />
+      <WarningActionModal {...usageGuard.modalProps} />
     </div>
   )
 }
