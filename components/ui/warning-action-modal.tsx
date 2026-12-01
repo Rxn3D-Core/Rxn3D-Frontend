@@ -110,7 +110,12 @@ export function WarningActionModal({
                   className="text-[18px] leading-[30px] text-[#000000]"
                   style={{ fontFamily: "Verdana, sans-serif" }}
                 >
-                  {isBulk
+                  {isBulk && type === "deactivate"
+                    ? t(
+                        "productLibrary.usageWarning.usedInBulkDisable",
+                        "Some selected items are currently used in these products. Disabling them will mark these products as incomplete.",
+                      )
+                    : isBulk
                     ? t(
                         "productLibrary.usageWarning.usedInBulkDelete",
                         "Some selected items are currently used in these products. Deleting them will mark these products as incomplete.",

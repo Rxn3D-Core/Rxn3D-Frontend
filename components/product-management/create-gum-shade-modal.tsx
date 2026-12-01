@@ -1,6 +1,7 @@
 "use client"
 
 import type { DeactivateGuard } from "@/hooks/use-item-usage-guard"
+import { turnedOffShades } from "@/lib/product-library/item-usage"
 import { useState, useEffect, useMemo, useRef } from "react"
 import { X, ChevronDown, Trash2, Info, Plus } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog"
@@ -565,6 +566,15 @@ export function CreateGumShadeModal({ isOpen, onClose, onChanges, editingGumShad
       const name = [formData.name, formData.systemName].filter(Boolean).join(" - ")
       await onDeactivate({ id: editingGumShade.id, name }, saveBrand)
       return
+    }
+    if (onDeactivate && editingGumShade?.id && !isCopying) {
+      const before = (editingGumShade.shades || []).map(mapGumShadeToForm)
+      const off = turnedOffShades(before, formData.shades)
+      if (off.length > 0) {
+        const name = off.length === 1 ? `${off[0].name} shade` : ""
+        await onDeactivate({ id: editingGumShade.id, name, shadeIds: off.map((s) => s.id) }, saveBrand)
+        return
+      }
     }
     await saveBrand()
   }

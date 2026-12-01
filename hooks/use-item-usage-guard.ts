@@ -27,12 +27,18 @@ const fetchLibraryJson = async (path: string) => {
 }
 
 /** RXN-157: an edit window calls this instead of saving when it sets an item Inactive; `save` does the save. */
-export type DeactivateGuard = (item: { id: number; name: string }, save: () => Promise<boolean>) => Promise<void>
+export type DeactivateGuard = (
+  /** shadeIds (RXN-160): check these shades of the brand instead of the brand itself */
+  item: { id: number; name: string; shadeIds?: number[] },
+  save: () => Promise<boolean>,
+) => Promise<void>
 
 interface GuardRequest {
   itemId?: number
   /** Bulk delete: the selected ids (used instead of itemId) */
   itemIds?: number[]
+  /** Checks a different item type than the page's own (a shade inside a brand) */
+  checkType?: UsageItemType
   itemName: string
   action: WarningActionType
   /** Performs the disable or delete. Returning false means it failed (no sidebar warning). */
@@ -70,14 +76,14 @@ export function useItemUsageGuard(
   const explicitCustomerId = options.customerId
 
   const requestAction = useCallback(
-    async ({ itemId, itemIds, itemName, action, run, onNotUsed }: GuardRequest) => {
+    async ({ itemId, itemIds, checkType, itemName, action, run, onNotUsed }: GuardRequest) => {
       const ids = itemIds ?? (itemId === undefined ? [] : [itemId])
       if (checkingId !== null || ids.length === 0) return
       setCheckingId(ids[0])
       let products: UsingProduct[] | null = null
       try {
         products = await findProductsUsingItems({
-          type,
+          type: checkType ?? type,
           itemIds: ids,
           customerId: explicitCustomerId ?? resolveLibraryCustomerId() ?? null,
           fetchJson: fetchLibraryJson,
@@ -97,7 +103,7 @@ export function useItemUsageGuard(
       }
 
       if (products && products.length > 0) {
-        setModal({ action, itemName, products, run, markWarning: true, isBulk: itemIds !== undefined })
+        setModal({ action, itemName, products, run, markWarning: true, isBulk: itemIds !== undefined && !itemName })
         setIsOpen(true)
         return
       }
@@ -137,8 +143,15 @@ export function useItemUsageGuard(
 
   /** Props for an edit window whose item is of this type */
   const editGuard: { onDeactivate: DeactivateGuard; isCheckingUsage: boolean } = {
-    onDeactivate: (item, save) =>
-      requestAction({ itemId: item.id, itemName: item.name, action: "deactivate", run: save }),
+    onDeactivate: ({ id, name, shadeIds }, save) =>
+      requestAction({
+        ...(shadeIds
+          ? { itemIds: shadeIds, checkType: `${type}-variant` as UsageItemType }
+          : { itemId: id }),
+        itemName: name,
+        action: "deactivate",
+        run: save,
+      }),
     isCheckingUsage: checkingId !== null,
   }
 

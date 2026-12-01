@@ -1,6 +1,7 @@
 "use client"
 
 import type { DeactivateGuard } from "@/hooks/use-item-usage-guard"
+import { turnedOffShades } from "@/lib/product-library/item-usage"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { X, ChevronDown, Info, Trash2, Plus } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -653,6 +654,14 @@ export function CreateTeethShadeModal({
       const name = [formData.name, formData.system_name].filter(Boolean).join(" - ")
       await onDeactivate({ id: teethShadeBrand.id, name }, saveBrand)
       return
+    }
+    if (onDeactivate && isEditing && !isCopying && teethShadeBrand?.id) {
+      const off = turnedOffShades(initialFormData.shades, formData.shades)
+      if (off.length > 0) {
+        const name = off.length === 1 ? `${off[0].name} shade` : ""
+        await onDeactivate({ id: teethShadeBrand.id, name, shadeIds: off.map((s) => s.id) }, saveBrand)
+        return
+      }
     }
     await saveBrand()
   }
