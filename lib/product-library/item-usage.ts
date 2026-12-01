@@ -136,25 +136,43 @@ export async function findProductsUsingItem(params: {
   customerId?: number | null
   fetchJson: FetchJson
 }): Promise<UsingProduct[]> {
-  const { type, itemId, customerId, fetchJson } = params
-  const target = Number(itemId)
+  const { itemId, ...rest } = params
+  return findProductsUsingItems({ ...rest, itemIds: [itemId] })
+}
+
+/**
+ * RXN-157: products that use at least one of the items, each product listed once.
+ * Products are read once for the whole selection, not once per item.
+ */
+export async function findProductsUsingItems(params: {
+  type: UsageItemType
+  itemIds: number[]
+  customerId?: number | null
+  fetchJson: FetchJson
+}): Promise<UsingProduct[]> {
+  const { type, itemIds, customerId, fetchJson } = params
+  const targets = itemIds.map(Number)
 
   if (type === "impression") {
-    const json = await fetchJson(withCustomer(`/library/impressions/${target}`, customerId))
-    return toUsingProducts(json?.data?.products ?? json?.products)
+    const lists = await mapWithConcurrency(targets, DETAIL_CONCURRENCY, async (target) => {
+      const json = await fetchJson(withCustomer(`/library/impressions/${target}`, customerId))
+      return toUsingProducts(json?.data?.products ?? json?.products)
+    })
+    return toUsingProducts(lists.flat())
   }
 
   if (type === "retention-option") {
     const options = await fetchAllPages(fetchJson, "/library/retention-options/with-products-categories", customerId)
-    const option = options.find((o) => toId(o?.id) === target)
-    return toUsingProducts(option?.products)
+    const matches = options.filter((o) => targets.includes(Number(o?.id)))
+    return toUsingProducts(matches.flatMap((o) => toUsingProducts(o?.products)))
   }
 
   const products = await fetchAllPages(fetchJson, "/library/products", customerId)
   const listed = toUsingProducts(products.map((p) => ({ id: p?.id, name: p?.name })))
   const flags = await mapWithConcurrency(listed, DETAIL_CONCURRENCY, async (product) => {
     const json = await fetchJson(withCustomer(`/library/products/${product.id}`, customerId))
-    return productDetailUsesItem(json?.data ?? json, type, target)
+    const detail = json?.data ?? json
+    return targets.some((target) => productDetailUsesItem(detail, type, target))
   })
   return listed.filter((_, i) => flags[i])
 }

@@ -62,9 +62,9 @@ type ImpressionsContextType = {
   /** GET /library/impressions/{id} — full row for edit forms (list responses may omit fields). */
   getImpressionDetail: (id: number) => Promise<Impression | null>
   createImpression: (payload: ImpressionPayload) => Promise<void>
-  updateImpression: (id: number, payload: Partial<ImpressionPayload>) => Promise<void>
+  updateImpression: (id: number, payload: Partial<ImpressionPayload>) => Promise<boolean>
   deleteImpression: (id: number) => Promise<void>
-  bulkDeleteImpressions: (ids: number[]) => Promise<void>
+  bulkDeleteImpressions: (ids: number[]) => Promise<boolean>
 
   // UI state management
   setSearchQuery: (query: string) => void
@@ -417,6 +417,7 @@ export const ImpressionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
         // Refresh the impressions list
         await fetchImpressions()
+        return true
       } catch (err: any) {
         console.error("Error updating impression:", err)
         setAnimationType("error")
@@ -427,6 +428,7 @@ export const ImpressionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
           description: err.message || "Failed to update impression. Please try again.",
           variant: "destructive",
         })
+        return false
       } finally {
         setIsLoading(false)
       }
@@ -530,7 +532,7 @@ export const ImpressionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
             description: result?.message || "Failed to delete impressions.",
             variant: "destructive",
           })
-          return
+          return false
         }
 
         setAnimationType("success")
@@ -546,6 +548,7 @@ export const ImpressionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
         // Refresh the impressions list
         await fetchImpressions()
+        return true
       } catch (err: any) {
         console.error("Error bulk deleting impressions:", err)
         setAnimationType("error")
@@ -556,6 +559,7 @@ export const ImpressionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
           description: err.message || "Failed to delete impressions. Please try again.",
           variant: "destructive",
         })
+        return false
       } finally {
         setIsLoading(false)
       }

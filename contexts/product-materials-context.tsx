@@ -64,9 +64,9 @@ type MaterialsContextType = {
   // CRUD operations
   fetchMaterials: (page?: number, perPage?: number) => Promise<void>
   createMaterial: (payload: MaterialPayload) => Promise<void>
-  updateMaterial: (id: number, payload: Partial<MaterialPayload>) => Promise<void>
+  updateMaterial: (id: number, payload: Partial<MaterialPayload>) => Promise<boolean>
   deleteMaterial: (id: number) => Promise<void>
-  bulkDeleteMaterials: (ids: number[]) => Promise<void>
+  bulkDeleteMaterials: (ids: number[]) => Promise<boolean>
   getMaterialDetail: (id: number) => Promise<any | null> // <-- add this
 
   // UI state management
@@ -383,7 +383,7 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (!response.ok) {
           if (response.status === 401) {
             redirectToLogin()
-            return
+            return false
           }
           const result = await response.json()
           setAnimationType("error")
@@ -394,7 +394,7 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             description: result?.message || "Failed to update material.",
             variant: "destructive",
           })
-          return
+          return false
         }
 
         setAnimationType("success")
@@ -408,6 +408,7 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         // Refresh the materials list
         await fetchMaterials()
+        return true
       } catch (err: any) {
         console.error("Error updating material:", err)
         setAnimationType("error")
@@ -418,6 +419,7 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           description: err.message || "Failed to update material. Please try again.",
           variant: "destructive",
         })
+        return false
       } finally {
         setIsLoading(false)
       }
@@ -518,7 +520,7 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (!response.ok) {
           if (response.status === 401) {
             redirectToLogin()
-            return
+            return false
           }
           const result = await response.json()
           setAnimationType("error")
@@ -529,7 +531,7 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             description: result?.message || "Failed to delete materials.",
             variant: "destructive",
           })
-          return
+          return false
         }
 
         setAnimationType("success")
@@ -545,6 +547,7 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         // Refresh the materials list
         await fetchMaterials()
+        return true
       } catch (err: any) {
         console.error("Error bulk deleting materials:", err)
         setAnimationType("error")
@@ -555,6 +558,7 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           description: err.message || "Failed to delete materials. Please try again.",
           variant: "destructive",
         })
+        return false
       } finally {
         setIsLoading(false)
       }
