@@ -1,5 +1,6 @@
 "use client"
 
+import type { DeactivateGuard } from "@/hooks/use-item-usage-guard"
 import { useState, useEffect, useRef } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -42,6 +43,9 @@ interface CreateRetentionOptionModalProps {
     scopedCustomerId?: number | null
     /** Global product library: edit mode shows a tab for per-tooth catalog images (teeth 1–32). */
     globalToothImageLibrary?: boolean
+  /** RXN-157: called instead of saving when an edit sets the item Inactive */
+  onDeactivate?: DeactivateGuard
+  isCheckingUsage?: boolean
 }
 
 export function CreateRetentionOptionModal({
@@ -52,6 +56,8 @@ export function CreateRetentionOptionModal({
     onSuccess,
     scopedCustomerId,
     globalToothImageLibrary = false,
+    onDeactivate,
+    isCheckingUsage = false,
 }: CreateRetentionOptionModalProps) {
     const { user } = useAuth()
     const { toast } = useToast()
@@ -59,6 +65,8 @@ export function CreateRetentionOptionModal({
     const [optionCode, setOptionCode] = useState("")
     const [sequence, setSequence] = useState<number>(1)
     const [status, setStatus] = useState<"Active" | "Inactive">("Active")
+    // Status as loaded, to tell when an edit sets the option Inactive
+    const [loadedStatus, setLoadedStatus] = useState("Active")
     const [detailsEnabled, setDetailsEnabled] = useState(true)
     const [selectedShape, setSelectedShape] = useState<string>("")
     const [showDiscardDialog, setShowDiscardDialog] = useState(false)
@@ -135,6 +143,7 @@ export function CreateRetentionOptionModal({
                         setOptionCode(data.code || option?.code || "")
                         setSequence(data.sequence || 1)
                         setStatus(data.status || "Active")
+                        setLoadedStatus(data.status || "Active")
                         setDetailsEnabled(data.status === "Active")
                         setSelectedShape(getShapeIdFromApiName(data.selector_shape))
                         setHasImplant(data.has_implant === "Yes" ? "Yes" : "No")
@@ -157,6 +166,7 @@ export function CreateRetentionOptionModal({
                             setOptionCode(option.code || "")
                             setSequence(option.sequence || 1)
                             setStatus(option.status === "Inactive" ? "Inactive" : "Active")
+                            setLoadedStatus(option.status === "Inactive" ? "Inactive" : "Active")
                             setDetailsEnabled(option.status === "Active")
                             setSelectedShape(getShapeIdFromApiName(option.selector_shape))
                             setHasImplant(option.has_implant === "Yes" ? "Yes" : "No")
@@ -199,6 +209,8 @@ export function CreateRetentionOptionModal({
     }
 
     const handleClose = () => {
+        // A pending usage check would otherwise save after the user closed the window
+        if (isCheckingUsage) return
         if (hasChanges) {
             setShowDiscardDialog(true)
         } else {
@@ -253,9 +265,18 @@ export function CreateRetentionOptionModal({
     }
 
     const handleSave = async () => {
-        if (!validateForm()) {
+        if (isCheckingUsage || !validateForm()) {
             return
         }
+        const isDeactivating = loadedStatus !== "Inactive" && status === "Inactive"
+        if (onDeactivate && option?.id && !isCopying && isDeactivating) {
+            await onDeactivate({ id: option.id, name: optionName.trim() }, saveOption)
+            return
+        }
+        await saveOption()
+    }
+
+    const saveOption = async (): Promise<boolean> => {
 
         setIsSubmitting(true)
 
@@ -334,18 +355,20 @@ export function CreateRetentionOptionModal({
             setImageBase64(null)
             setImagePreview(null)
             setHasChanges(false)
+            return true
         } catch (error: any) {
             toast({
                 title: "Error",
                 description: error.message || "Failed to save retention option",
                 variant: "destructive",
             })
+            return false
         } finally {
             setIsSubmitting(false)
         }
     }
 
-    const isSaveDisabled = !optionName.trim() || !optionCode.trim() || isSubmitting
+    const isSaveDisabled = !optionName.trim() || !optionCode.trim() || isSubmitting || isCheckingUsage
 
     // Determine border colors based on focus and validation state
     const getNameBorderColor = () => {
@@ -451,7 +474,7 @@ export function CreateRetentionOptionModal({
                     disabled={isSaveDisabled || isLoadingDetails}
                     className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white"
                 >
-                    {isSubmitting ? "Saving..." : "Save Retention"}
+                    {isCheckingUsage ? "Checking products..." : isSubmitting ? "Saving..." : "Save Retention"}
                 </Button>
             )}
         </div>

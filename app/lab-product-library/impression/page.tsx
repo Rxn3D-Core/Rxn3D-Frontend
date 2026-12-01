@@ -213,7 +213,15 @@ export default function ImpressionPage() {
 
   // Handle bulk delete
   function handleBulkDelete() {
-    setDeleteBulkModalOpen(true)
+    const ids = [...selectedItems]
+    void usageGuard.requestAction({
+      itemIds: ids,
+      itemName: "",
+      action: "delete",
+      run: () => bulkDeleteImpressions(ids),
+      // None used by any product: confirm as before
+      onNotUsed: () => setDeleteBulkModalOpen(true),
+    })
   }
 
   // Confirm bulk delete
@@ -269,7 +277,7 @@ export default function ImpressionPage() {
                 size="sm"
                 className="text-red-600 border-red-200 hover:bg-red-50"
                 onClick={handleBulkDelete}
-                disabled={isLoading || isDeleting}
+                disabled={isLoading || isDeleting || usageGuard.checkingId !== null}
               >
                 <TrashIcon className="h-4 w-4 mr-1" />
                 Delete Selected
@@ -479,6 +487,7 @@ export default function ImpressionPage() {
         impression={editingImpression}
         mode={editingImpression && !isCopying ? "edit" : "create"}
         isCopying={isCopying}
+        {...usageGuard.editGuard}
       />
 
       {/* Create Impression Group Modal */}

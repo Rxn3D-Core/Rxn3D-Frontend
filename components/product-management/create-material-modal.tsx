@@ -1,5 +1,6 @@
 "use client"
 
+import type { DeactivateGuard } from "@/hooks/use-item-usage-guard"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -31,6 +32,9 @@ interface CreateMaterialModalProps {
   isOpen: boolean
   onClose: () => void
   material?: any // Add material prop for editing
+  /** RXN-157: called instead of saving when an edit sets the item Inactive */
+  onDeactivate?: DeactivateGuard
+  isCheckingUsage?: boolean
 }
 
 // Pending variation type (for variations not yet saved)
@@ -52,12 +56,14 @@ const resolveMaterialImageUrl = (material?: any): string | null => {
   return material.image_url ?? null
 }
 
-export function CreateMaterialModal({ isOpen, onClose, material }: CreateMaterialModalProps) {
+export function CreateMaterialModal({ isOpen, onClose, material, onDeactivate, isCheckingUsage = false }: CreateMaterialModalProps) {
   const { createMaterial, updateMaterial, isLoading, user, getMaterialDetail, fetchMaterials } = useMaterials()
   const userRole = localStorage.getItem("role")
   const isLabAdmin = userRole === "lab_admin"
 
   const [materialName, setMaterialName] = useState("")
+  // Status as loaded, to tell when an edit sets the material Inactive
+  const [loadedStatus, setLoadedStatus] = useState("Active")
   const [materialCode, setMaterialCode] = useState("")
   const [additionalPrice, setAdditionalPrice] = useState("")
   const [priceOption, setPriceOption] = useState("no-additional")
@@ -163,6 +169,7 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
         setAdditionalPrice(priceValue > 0 ? priceValue.toString() : "")
         setPriceOption(priceValue > 0 ? "additional" : "no-additional")
         setStatus(mat.status || "Active")
+        setLoadedStatus(mat.status || "Active")
         setHasChanges(false)
         setErrors({})
         setPendingVariations([]) // Clear pending variations when editing existing material
@@ -218,6 +225,8 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
   }
 
   const handleClose = () => {
+    // A pending usage check would otherwise save after the user closed the window
+    if (isCheckingUsage) return
     if (hasChanges) {
       setShowDiscardDialog(true)
     } else {
@@ -649,6 +658,16 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
   )
 
   const handleSave = async () => {
+    const isDeactivating = loadedStatus !== "Inactive" && status === "Inactive"
+    if (onDeactivate && material?.id && isDeactivating) {
+      if (!validateForm()) return
+      await onDeactivate({ id: material.id, name: materialName.trim() }, saveMaterial)
+      return
+    }
+    await saveMaterial()
+  }
+
+  const saveMaterial = async (): Promise<boolean> => {
     // Use both console.log and alert to ensure visibility
     console.log("🚀 handleSave called!")
     window.console.log("🚀 handleSave called! (window.console)")
@@ -661,7 +680,7 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
     
     if (!validateForm()) {
       console.log("❌ Form validation failed")
-      return
+      return false
     }
 
     try {
@@ -763,10 +782,11 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
 
       let createdMaterialId: number | null = null
       let materialCreated = false
+      let updateSucceeded = true
 
       if (material && material.id) {
         console.log("🔄 Calling updateMaterial with payload:", payload)
-        await updateMaterial(material.id, payload)
+        updateSucceeded = await updateMaterial(material.id, payload)
         createdMaterialId = material.id
         materialCreated = true
       } else {
@@ -847,7 +867,7 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
 
       // Only proceed with variations and show success if material was actually created
       if (!materialCreated) {
-        return // Exit early if material creation failed
+        return false // Exit early if material creation failed
       }
 
       // Create pending variations if any
@@ -914,6 +934,7 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
         materialImageInputRef.current.value = ""
       }
       onClose()
+      return updateSucceeded
     } catch (error: any) {
       console.error("❌ Error creating/updating material:", error)
       console.error("Error details:", JSON.stringify(error, null, 2))
@@ -927,6 +948,7 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
       })
       
       // Don't reset form or close modal on error - let user fix and retry
+      return false
     }
   }
 
@@ -1357,9 +1379,11 @@ export function CreateMaterialModal({ isOpen, onClose, material }: CreateMateria
             <Button
               onClick={handleSave}
               className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 w-full sm:w-auto"
-              disabled={isLoading || !materialName.trim()}
+              disabled={isLoading || isCheckingUsage || !materialName.trim()}
             >
-              {isLoading 
+              {isCheckingUsage
+                ? "Checking products..."
+                : isLoading 
                 ? (isCopying ? "Saving Copy..." : material && material.id ? "Saving..." : "Creating...") 
                 : (isCopying ? "Save Copy" : material && material.id ? "Save Changes" : "Save Material")}
             </Button>
