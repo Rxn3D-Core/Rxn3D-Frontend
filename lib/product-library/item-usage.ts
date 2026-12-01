@@ -4,9 +4,9 @@
  * Uses existing endpoints only (no backend change):
  * - impression:       GET /library/impressions/{id}?customer_id=          -> data.products
  * - retention-option: GET /library/retention-options/with-products-categories -> data.data[].products
- * - teeth-shade, gum-shade, material, grades (RXN-156): no reverse lookup exists, so every product is listed
+ * - teeth-shade, gum-shade, material, grades (RXN-156), retention-type (RXN-158): no reverse lookup exists, so every product is listed
  *   (GET /library/products, all pages) and each product detail (GET /library/products/{id})
- *   is read for teeth_shades[].brand, gum_shades[].brand, materials[] and grades[].
+ *   is read for teeth_shades[].brand, gum_shades[].brand, materials[], grades[] and retentions[].
  *
  * Links whose own status is "Inactive" are ignored: the item is already disabled on that
  * product's configuration, so disabling it does not make the product incomplete.
@@ -14,7 +14,7 @@
  * Kept free of React and "@/" imports so it runs under the legacy node:test runner.
  */
 
-export type UsageItemType = "teeth-shade" | "gum-shade" | "material" | "retention-option" | "impression" | "grades"
+export type UsageItemType = "teeth-shade" | "gum-shade" | "material" | "retention-option" | "impression" | "grades" | "retention-type"
 
 export interface UsingProduct {
   id: number
@@ -75,6 +75,10 @@ export function productDetailUsesItem(detail: any, type: UsageItemType, itemId: 
     case "grades":
       return (Array.isArray(detail.grades) ? detail.grades : []).some(
         (g: any) => active(g) && toId(g?.grade_id ?? g?.id) === target,
+      )
+    case "retention-type":
+      return (Array.isArray(detail.retentions) ? detail.retentions : []).some(
+        (r: any) => active(r) && toId(r?.retention_id ?? r?.id) === target,
       )
     case "impression":
       return (Array.isArray(detail.impressions) ? detail.impressions : []).some(
