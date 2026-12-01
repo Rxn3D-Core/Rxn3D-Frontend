@@ -193,7 +193,15 @@ export default function MaterialPage() {
     })
   }
   function handleBulkDelete(): void {
-    setShowBulkDeleteModal(true)
+    const ids = [...selectedItems]
+    void usageGuard.requestAction({
+      itemIds: ids,
+      itemName: "",
+      action: "delete",
+      run: () => bulkDeleteMaterials(ids),
+      // None used by any product: confirm as before
+      onNotUsed: () => setShowBulkDeleteModal(true),
+    })
   }
   async function confirmDelete() {
     if (deleteTargetId !== null) {
@@ -262,6 +270,7 @@ export default function MaterialPage() {
                 size="sm"
                 className="text-red-600 border-red-200 hover:bg-red-50"
                 onClick={handleBulkDelete}
+                disabled={usageGuard.checkingId !== null}
               >
                 <TrashIcon className="h-4 w-4 mr-1" />
                 Delete Selected
@@ -461,6 +470,7 @@ export default function MaterialPage() {
         isOpen={showCreateModal}
         onClose={handleCloseCreateModal}
         material={editingMaterial} // Pass the editing material for edit mode
+        {...usageGuard.editGuard}
       />
       <CreateMaterialGroupModal isOpen={showCreateGroupModal} onClose={() => setShowCreateGroupModal(false)} />
 

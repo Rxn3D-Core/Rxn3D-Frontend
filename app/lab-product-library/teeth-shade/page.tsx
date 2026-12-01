@@ -181,11 +181,10 @@ export default function TeethShadePage() {
     if (!editingTeethShadeBrand) return
     
     const success = await updateTeethShadeBrand(editingTeethShadeBrand.id, payload)
-    if (success) {
-      setIsEditModalOpen(false)
-      setEditingTeethShadeBrand(null)
-      setHasModalChanges(false)
-    }
+    if (!success) return false
+    setIsEditModalOpen(false)
+    setEditingTeethShadeBrand(null)
+    setHasModalChanges(false)
   }
 
   const brandLabel = (brand: any) =>
@@ -221,8 +220,18 @@ export default function TeethShadePage() {
 
   // Handle bulk delete
   const handleBulkDelete = () => {
-    setIsBulkDelete(true)
-    setIsDeleteModalOpen(true)
+    const ids = [...selectedItems]
+    void usageGuard.requestAction({
+      itemIds: ids,
+      itemName: "",
+      action: "delete",
+      run: () => bulkDeleteTeethShadeBrands(ids),
+      // None used by any product: confirm as before
+      onNotUsed: () => {
+        setIsBulkDelete(true)
+        setIsDeleteModalOpen(true)
+      },
+    })
   }
 
   // Confirm delete
@@ -350,6 +359,7 @@ export default function TeethShadePage() {
                 size="sm"
                 className="text-red-600 border-red-200 hover:bg-red-50"
                 onClick={handleBulkDelete}
+                disabled={usageGuard.checkingId !== null}
               >
                 <TrashIcon className="h-4 w-4 mr-1" />
                 {t("Delete Selected")}
@@ -652,6 +662,7 @@ export default function TeethShadePage() {
           teethShadeBrand={editingTeethShadeBrand}
           isEditing={true}
           onSave={handleUpdate}
+          {...usageGuard.editGuard}
         />
       )}
 

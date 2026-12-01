@@ -1,5 +1,6 @@
 "use client"
 
+import type { DeactivateGuard } from "@/hooks/use-item-usage-guard"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { X, ChevronDown, Info } from "lucide-react"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
@@ -20,9 +21,12 @@ interface CreateImpressionModalProps {
   impression?: Impression | null
   mode?: "create" | "edit"
   isCopying?: boolean // Flag to indicate if we're copying an impression
+  /** RXN-157: called instead of saving when an edit sets the item Inactive */
+  onDeactivate?: DeactivateGuard
+  isCheckingUsage?: boolean
 }
 
-export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, mode = "create", isCopying = false }: CreateImpressionModalProps) {
+export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, mode = "create", isCopying = false, onDeactivate, isCheckingUsage = false }: CreateImpressionModalProps) {
   const { createImpression, updateImpression, getImpressionDetail, isLoading, impressions } = useImpressions()
   const [impressionDetailsEnabled, setImpressionDetailsEnabled] = useState(true)
   const [impressionName, setImpressionName] = useState("")
@@ -329,10 +333,25 @@ export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, 
     return Object.keys(newErrors).length === 0
   }
 
+  const handleClose = () => {
+    // A pending usage check would otherwise save after the user closed the window
+    if (!isCheckingUsage) onClose()
+  }
+
   const handleSubmit = async () => {
     if (!validateForm()) {
       return
     }
+    const loadedStatus = (detailFromApi ?? impression)?.status
+    const isDeactivating = loadedStatus !== "Inactive" && status === "Inactive"
+    if (onDeactivate && mode === "edit" && !isCopying && editTargetId != null && isDeactivating) {
+      await onDeactivate({ id: editTargetId, name: impressionName.trim() }, saveImpression)
+      return
+    }
+    await saveImpression()
+  }
+
+  const saveImpression = async (): Promise<boolean> => {
 
     // Only send image if the user uploaded a new one (imageFile is set)
     // For edit mode without a new upload, skip sending image to avoid re-processing the existing one
@@ -348,7 +367,7 @@ export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, 
         } catch (error) {
           console.error("Error converting image to base64:", error)
           setErrors(prev => ({ ...prev, image: "Failed to process image" }))
-          return
+          return false
         }
       } else {
         imageToSend = selectedImage
@@ -368,8 +387,9 @@ export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, 
     }
 
     try {
+      let saved = true
       if (mode === "edit" && editTargetId != null) {
-        await updateImpression(editTargetId, payload)
+        saved = await updateImpression(editTargetId, payload)
       } else {
         await createImpression(payload)
       }
@@ -382,6 +402,7 @@ export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, 
       setStatus("Active")
       setErrors({})
       onClose()
+      return saved
     } catch (error: any) {
       console.error("Error saving impression:", error)
       // Handle API validation errors
@@ -406,18 +427,19 @@ export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, 
           setErrors((prev) => ({ ...prev, ...newErrors }))
         }
       }
+      return false
     }
   }
 
   return (
     <>
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="p-0 gap-0 w-[95vw] sm:w-[90vw] md:w-[85vw] max-w-[700px] max-h-[90vh] flex flex-col overflow-hidden bg-white rounded-md">
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b flex-shrink-0">
           <DialogTitle className="text-base sm:text-lg font-bold">
             {isCopying ? "Copy Impression" : mode === "edit" ? "Edit Impression" : "Create Impression"}
           </DialogTitle>
-          <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+          <Button variant="ghost" size="icon" onClick={handleClose} className="h-8 w-8">
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -711,7 +733,7 @@ export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, 
 
         {/* Footer with action buttons */}
         <div className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row justify-end gap-2 border-t flex-shrink-0 bg-white">
-          <Button variant="destructive" onClick={onClose} className="bg-red-600 hover:bg-red-700 h-9 px-4 w-full sm:w-auto">
+          <Button variant="destructive" onClick={handleClose} className="bg-red-600 hover:bg-red-700 h-9 px-4 w-full sm:w-auto">
             Cancel
           </Button>
           <Button
@@ -719,6 +741,7 @@ export function CreateImpressionModal({ isOpen, onClose, onChanges, impression, 
             onClick={handleSubmit}
             disabled={
               isLoading ||
+              isCheckingUsage ||
               (mode === "edit" && isDetailLoading) ||
               !impressionName.trim() ||
               !impressionCode.trim() ||
