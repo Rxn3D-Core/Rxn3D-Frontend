@@ -97,6 +97,8 @@ interface CenterActionIconsProps {
   canPutOnHold?: boolean;
   /** Lab admin — undo one location step (shown in more actions). */
   onUndoLocation?: () => void;
+  /** RXN-127: lab admin charges an abandoned product-invoicing arch now (hidden when undefined). */
+  onChargeNow?: () => void;
   /** @deprecated Collapsible extras removed — use row props above. */
   extraActions?: CenterExtraAction[];
 }
@@ -120,6 +122,7 @@ export function CenterActionIcons({
   onCancel,
   canPutOnHold = true,
   onUndoLocation,
+  onChargeNow,
 }: CenterActionIconsProps) {
   const [moreExpanded, setMoreExpanded] = useState(false);
 
@@ -164,6 +167,9 @@ export function CenterActionIcons({
     ),
   });
 
+  const chargeNowIconDef = (onClick: () => void): CenterRowIconDef =>
+    rowIcon("charge-now", "Charge now", "charge-now.svg", onClick);
+
   const primaryRowDefs: CenterRowIconDef[] = [
     rowIcon("edit-stage", "Edit slip", "edit-stage.svg", onEditGeneral),
     rowIcon("stage-notes", "Slip notes", "slip-note.png", stickyNoteHandler),
@@ -175,6 +181,7 @@ export function CenterActionIcons({
       node: <RushIcon className={rushIconClass} />,
     },
     rowIcon("attach", "Attach files", "attachments.svg", onAttach),
+    ...(onChargeNow ? [chargeNowIconDef(onChargeNow)] : []),
   ];
 
   const moreRowDefs: CenterRowIconDef[] = [
@@ -249,6 +256,7 @@ export function CenterActionIcons({
         }
       : null,
     onAttach ? rowIcon("attach", "Attach files", "attachments.svg", onAttach) : null,
+    onChargeNow ? chargeNowIconDef(onChargeNow) : null,
   ].filter(Boolean) as CenterRowIconDef[];
 
   const isIconDisabled = (icon: CenterRowIconDef) =>
