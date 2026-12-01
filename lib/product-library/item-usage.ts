@@ -4,9 +4,9 @@
  * Uses existing endpoints only (no backend change):
  * - impression:       GET /library/impressions/{id}?customer_id=          -> data.products
  * - retention-option: GET /library/retention-options/with-products-categories -> data.data[].products
- * - teeth-shade, gum-shade, material, grades (RXN-156): no reverse lookup exists, so every product is listed
+ * - teeth-shade, gum-shade, material, grades (RXN-156), retention-type (RXN-158): no reverse lookup exists, so every product is listed
  *   (GET /library/products, all pages) and each product detail (GET /library/products/{id})
- *   is read for teeth_shades[].brand, gum_shades[].brand, materials[] and grades[].
+ *   is read for teeth_shades[].brand, gum_shades[].brand, materials[], grades[] and retentions[].
  *
  * Links whose own status is "Inactive" are ignored: the item is already disabled on that
  * product's configuration, so disabling it does not make the product incomplete.
@@ -14,7 +14,9 @@
  * Kept free of React and "@/" imports so it runs under the legacy node:test runner.
  */
 
-export type UsageItemType = "teeth-shade" | "gum-shade" | "material" | "retention-option" | "impression" | "grades"
+export type UsageItemType = "teeth-shade" | "gum-shade" | "material" | "retention-option" | "impression" | "grades" | "retention-type"
+  /** RXN-160: one shade inside a brand; the item id is the shade id */
+  | "teeth-shade-variant" | "gum-shade-variant"
 
 export interface UsingProduct {
   id: number
@@ -76,6 +78,18 @@ export function productDetailUsesItem(detail: any, type: UsageItemType, itemId: 
       return (Array.isArray(detail.grades) ? detail.grades : []).some(
         (g: any) => active(g) && toId(g?.grade_id ?? g?.id) === target,
       )
+    case "teeth-shade-variant":
+      return (Array.isArray(detail.teeth_shades) ? detail.teeth_shades : []).some(
+        (s: any) => active(s) && toId(s?.teeth_shade_id ?? s?.id) === target,
+      )
+    case "gum-shade-variant":
+      return (Array.isArray(detail.gum_shades) ? detail.gum_shades : []).some(
+        (s: any) => active(s) && toId(s?.gum_shade_id ?? s?.id) === target,
+      )
+    case "retention-type":
+      return (Array.isArray(detail.retentions) ? detail.retentions : []).some(
+        (r: any) => active(r) && toId(r?.retention_id ?? r?.id) === target,
+      )
     case "impression":
       return (Array.isArray(detail.impressions) ? detail.impressions : []).some(
         (i: any) => active(i) && toId(i?.impression_id ?? i?.id) === target,
@@ -124,6 +138,22 @@ async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T)
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
   return results
+}
+
+export interface EditedShade {
+  id?: number | string
+  name: string
+  enabled: boolean
+}
+
+/** RXN-160: saved shades that were on when the edit window opened and are now off or removed. */
+export function turnedOffShades(before: EditedShade[], after: EditedShade[]): { id: number; name: string }[] {
+  return before.flatMap((shade) => {
+    const id = toId(shade.id)
+    if (!shade.enabled || id === null || id <= 0) return []
+    const stillOn = after.some((s) => s.enabled && (toId(s.id) === id || s.name === shade.name))
+    return stillOn ? [] : [{ id, name: shade.name }]
+  })
 }
 
 /**
