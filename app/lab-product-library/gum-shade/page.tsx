@@ -203,41 +203,54 @@ export default function GumShadePage() {
 
   // Handle bulk delete confirmation
   const handleBulkDeleteClick = () => {
-    setDeleteConfirmation({
-      isOpen: true,
-      item: null,
-      isBulk: true,
+    const ids = [...selectedItems]
+    void usageGuard.requestAction({
+      itemIds: ids,
+      itemName: "",
+      action: "delete",
+      run: () => deleteGumShadeBrands(ids),
+      // None used by any product: confirm as before
+      onNotUsed: () =>
+        setDeleteConfirmation({
+          isOpen: true,
+          item: null,
+          isBulk: true,
+        }),
     })
+  }
+
+  const deleteGumShadeBrands = async (ids: number[]) => {
+    let deletedCount = 0
+    // Silent per-item deletes so success popup/toast only fires once at the end
+    for (const id of ids) {
+      const ok = await deleteGumShadeBrand(id, { silent: true })
+      if (ok) deletedCount += 1
+    }
+    setSelectedItems([])
+    if (deletedCount > 0) {
+      toast({
+        title: "Success",
+        description:
+          deletedCount === 1
+            ? "Gum shade brand deleted successfully!"
+            : `Successfully deleted ${deletedCount} gum shade brand(s).`,
+      })
+      await fetchGumShadeBrands(
+        pagination.current_page,
+        pagination.per_page,
+        searchQuery,
+        sortColumn,
+        sortDirection,
+      )
+    }
+    return deletedCount > 0
   }
 
   // Confirm delete (single or bulk)
   const handleConfirmDelete = async () => {
     if (isLoading) return
     if (deleteConfirmation.isBulk) {
-      const ids = [...selectedItems]
-      let deletedCount = 0
-      // Silent per-item deletes so success popup/toast only fires once at the end
-      for (const id of ids) {
-        const ok = await deleteGumShadeBrand(id, { silent: true })
-        if (ok) deletedCount += 1
-      }
-      setSelectedItems([])
-      if (deletedCount > 0) {
-        toast({
-          title: "Success",
-          description:
-            deletedCount === 1
-              ? "Gum shade brand deleted successfully!"
-              : `Successfully deleted ${deletedCount} gum shade brand(s).`,
-        })
-        await fetchGumShadeBrands(
-          pagination.current_page,
-          pagination.per_page,
-          searchQuery,
-          sortColumn,
-          sortDirection,
-        )
-      }
+      await deleteGumShadeBrands([...selectedItems])
     } else if (deleteConfirmation.item) {
       await deleteGumShadeBrand(deleteConfirmation.item.id)
     }
@@ -359,6 +372,7 @@ export default function GumShadePage() {
                 size="sm"
                 className="text-red-600 border-red-200 hover:bg-red-50"
                 onClick={handleBulkDeleteClick}
+                disabled={usageGuard.checkingId !== null}
               >
                 <TrashIcon className="h-4 w-4 mr-1" />
                 {t("Delete Selected")}
@@ -743,6 +757,7 @@ export default function GumShadePage() {
         onClose={() => setIsCreateGumShadeModalOpen(false)}
         onChanges={setIsModalDirty}
         editingGumShade={editingGumShade}
+        {...usageGuard.editGuard}
       />
 
       {/* Create Gum Shade Group Modal */}

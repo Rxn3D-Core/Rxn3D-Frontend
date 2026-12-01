@@ -665,6 +665,7 @@ export default function RetentionOptionPage() {
           }}
           option={editOption}
           isCopying={isCopyingOption}
+          {...usageGuard.editGuard}
           onSuccess={() => {
             // Refresh the list after successful create/update
             fetchRetentionOptions()

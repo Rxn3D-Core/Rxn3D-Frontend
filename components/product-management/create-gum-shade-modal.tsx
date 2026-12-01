@@ -1,5 +1,6 @@
 "use client"
 
+import type { DeactivateGuard } from "@/hooks/use-item-usage-guard"
 import { useState, useEffect, useMemo, useRef } from "react"
 import { X, ChevronDown, Trash2, Info, Plus } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog"
@@ -109,6 +110,9 @@ interface CreateGumShadeModalProps {
   onChanges: (hasChanges: boolean) => void
   editingGumShade?: any
   isCopying?: boolean // Flag to indicate if we're copying a gum shade
+  /** RXN-157: called instead of saving when an edit sets the item Inactive */
+  onDeactivate?: DeactivateGuard
+  isCheckingUsage?: boolean
 }
 
 interface FormData {
@@ -147,7 +151,7 @@ function isValidHexColor(value: string): boolean {
   return HEX_COLOR_PATTERN.test(value.trim())
 }
 
-export function CreateGumShadeModal({ isOpen, onClose, onChanges, editingGumShade, isCopying = false }: CreateGumShadeModalProps) {
+export function CreateGumShadeModal({ isOpen, onClose, onChanges, editingGumShade, isCopying = false, onDeactivate, isCheckingUsage = false }: CreateGumShadeModalProps) {
   const {
     availableShades,
     isAvailableShadesLoading,
@@ -519,6 +523,8 @@ export function CreateGumShadeModal({ isOpen, onClose, onChanges, editingGumShad
 
   // Handle close with discard check
   const handleAttemptClose = () => {
+    // A pending usage check would otherwise save after the user closed the window
+    if (isCheckingUsage) return
     if (hasChanges) {
       setShowDiscardDialog(true)
     } else {
@@ -554,6 +560,16 @@ export function CreateGumShadeModal({ isOpen, onClose, onChanges, editingGumShad
       return
     }
 
+    const isDeactivating = editingGumShade?.status !== "Inactive" && formData.status === "Inactive"
+    if (onDeactivate && editingGumShade?.id && !isCopying && isDeactivating) {
+      const name = [formData.name, formData.systemName].filter(Boolean).join(" - ")
+      await onDeactivate({ id: editingGumShade.id, name }, saveBrand)
+      return
+    }
+    await saveBrand()
+  }
+
+  const saveBrand = async (): Promise<boolean> => {
     const payload = {
       name: formData.name.trim(),
       system_name: formData.systemName.trim(), // always use system_name for API
@@ -594,6 +610,7 @@ export function CreateGumShadeModal({ isOpen, onClose, onChanges, editingGumShad
       setHasChanges(false)
       onClose()
     }
+    return success
   }
 
   const isShadeActive = (shade: { id?: number; name: string }) => {
@@ -887,12 +904,13 @@ export function CreateGumShadeModal({ isOpen, onClose, onChanges, editingGumShad
               onClick={handleSave} 
               className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 w-full sm:w-auto" 
               disabled={
+                isCheckingUsage ||
                 !formData.name.trim() ||
                 !formData.shades.some((s) => s.enabled) ||
                 formData.shades.some((s) => !s.name.trim())
               }
             >
-              {isLoading ? (isCopying ? "Copying..." : editingGumShade ? "Updating..." : "Creating...") : (isCopying ? "Copy Gum Shade" : editingGumShade ? "Update Gum Shade" : "Save Gum Shade")}
+              {isCheckingUsage ? "Checking products..." : isLoading ? (isCopying ? "Copying..." : editingGumShade ? "Updating..." : "Creating...") : (isCopying ? "Copy Gum Shade" : editingGumShade ? "Update Gum Shade" : "Save Gum Shade")}
             </Button>
           </div>
         </DialogContent>
