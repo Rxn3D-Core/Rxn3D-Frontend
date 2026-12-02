@@ -9,6 +9,7 @@ import {
   textSmallerThan,
 } from "../pages/pricing-manager-helpers"
 
+// Run with --workers=1: all specs share one mock API state.
 // RXN-168 (FE-1): Pricing Manager shell and Lab Default grid, against the mock API (e2e/mock/rxn-162-mock-api.mjs).
 // Start the mock on 8162 and the app copy on 3162 with NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8162.
 test.describe.configure({ mode: "serial", timeout: 120_000 }) // one mock, one state; first test pays the compile
@@ -16,7 +17,7 @@ test.describe.configure({ mode: "serial", timeout: 120_000 }) // one mock, one s
 test.describe("Pricing Manager FE-1 @ laptop", () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test("loads with all sections and only Lab Default live @smoke", async ({ page }) => {
+  test("loads with all sections and Lab Default as the starting scope @smoke", async ({ page }) => {
     await resetMock(page)
     await signInLabAdmin(page)
     await openPricingManager(page)
@@ -24,9 +25,8 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     for (const id of ["products", "addons", "stages", "materials", "abutments", "implants", "advanced_fields"]) {
       await expect(page.getByTestId(`pm-section-${id}`)).toBeVisible()
     }
-    await expect(page.getByTestId("pm-scope-lab")).toBeEnabled()
-    await expect(page.getByTestId("pm-scope-office")).toBeDisabled()
-    await expect(page.getByTestId("pm-scope-group")).toBeDisabled()
+    // FE-1 shipped Lab Default only; FE-2 adds the other two (see pricing-manager-fe2.spec.ts).
+    await expect(page.getByTestId("pm-scope-lab")).toHaveAttribute("aria-checked", "true")
     // Lab Default has no Source column.
     await expect(page.getByTestId("pm-table")).toBeVisible()
     await expect(page.getByRole("columnheader", { name: "Source" })).toHaveCount(0)
@@ -237,7 +237,7 @@ for (const [name, width, height] of [
   test.describe(`Pricing Manager FE-1 layout @ ${name}`, () => {
     test.use({ viewport: { width, height } })
 
-    test(`no page overflow, keyboard search, collapsible nav @${name}`, async ({ page }) => {
+    test(`no page overflow, keyboard search, collapsible nav @${name}`, async ({ page }, testInfo) => {
       await resetMock(page)
       await signInLabAdmin(page)
       await openPricingManager(page)
@@ -252,7 +252,7 @@ for (const [name, width, height] of [
       await expect(page.getByTestId("pm-section-nav")).toHaveCSS("width", "64px")
       await page.getByTestId("pm-section-addons").hover()
       await expect(page.getByRole("tooltip").first()).toContainText("Add-ons")
-      await page.screenshot({ path: `e2e/reports/rxn-162-fe1-${name}.png`, fullPage: false })
+      await page.screenshot({ path: testInfo.outputPath(`rxn-162-fe1-${name}.png`), fullPage: false })
       await expectNoHorizontalOverflow(page)
     })
   })

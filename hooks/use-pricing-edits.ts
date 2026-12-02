@@ -7,7 +7,7 @@ import { useRemoveDraftEntries, useSaveDraftEntries } from "@/hooks/use-pricing-
 import { buildClearOverride, buildPriceEdit, entryKeyForField } from "@/lib/pricing-manager/fields"
 import { isDraftConflict } from "@/services/pricing-manager-service"
 import type { PriceInputError } from "@/components/pricing-manager/price-input"
-import type { PmDraftEntryInput, PmField, PmScope } from "@/types/pricing-manager"
+import type { PmDraftEntryInput, PmDraftEntryKey, PmField, PmScope } from "@/types/pricing-manager"
 
 /**
  * Wires a price box to the server draft: typing becomes a draft entry, Clear Override becomes a
@@ -77,5 +77,8 @@ export function usePricingEdits(scope: PmScope, canEdit: boolean, draftVersion?:
     [canEdit, remove, scope],
   )
 
-  return { onCommit, onClearOverride, onUndoDraft, saving: save.isPending || remove.isPending }
+  const saveEntry = useCallback((entry: PmDraftEntryInput) => canEdit && submit([entry]), [canEdit, submit])
+  const undoKey = useCallback((key: PmDraftEntryKey) => canEdit && remove.mutate([key]), [canEdit, remove])
+
+  return { onCommit, onClearOverride, onUndoDraft, saveEntry, undoKey, saving: save.isPending || remove.isPending }
 }

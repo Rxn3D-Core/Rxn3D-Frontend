@@ -177,3 +177,100 @@ export interface PmBulkAdjustResult {
   fields: Array<{ field_key: string; label?: string; record_name?: string; before: PmMoney; after: PmMoney }>
   skipped: Array<{ field_key: string; label?: string; reason: string }>
 }
+
+// ---------------------------------------------------------------------------
+// Scopes, groups and membership (RXN-170, design doc C4-C6 and E endpoints 1-5)
+// ---------------------------------------------------------------------------
+
+export interface PmGroup {
+  id: number
+  name: string
+  member_count: number
+}
+
+export interface PmConnection {
+  office_id: number
+  name: string
+  type: "office"
+  group_id: number | null
+  group_name: string | null
+  has_office_prices: boolean
+}
+
+export interface PmScopesData {
+  groups: PmGroup[]
+  connections: PmConnection[]
+}
+
+export interface PmScopesQuery {
+  q?: string
+  type?: "office"
+  page?: number
+}
+
+export interface PmGroupMember {
+  office_id: number
+  name: string
+  type: "office"
+  joined_at: string | null
+  office_price_count: number
+}
+
+/** A row the join would replace: the office has its own price and the group has one too. */
+export interface PmJoinReplaceRow {
+  field_key: string
+  label: string
+  record_name?: string | null
+  office_value: PmMoney
+  group_value: PmMoney
+}
+
+export interface PmJoinPreview {
+  replace: PmJoinReplaceRow[]
+  fill_count: number
+  keep_count: number
+}
+
+export interface PmLeaveRow {
+  field_key: string
+  label: string
+  record_name?: string | null
+  group_value: PmMoney
+  /** What the office falls back to after leaving (Lab Default). */
+  fallback_value: PmMoney
+}
+
+export interface PmLeavePreview {
+  delete: PmLeaveRow[]
+}
+
+// ---------------------------------------------------------------------------
+// Draft review (E endpoint 10). FE-2 reads it to mark pending joins and leaves.
+// ---------------------------------------------------------------------------
+
+export interface PmReviewEntry {
+  entry_id: number
+  kind: PmDraftKind
+  scope_type: PmScopeType
+  scope_id: number
+  scope_name: string
+  field_key: string
+  /** Contract assumption: the op is needed to tell a join from a leave. */
+  op: PmDraftOp
+  label: string
+  record_name?: string | null
+  old: PmMoney
+  new: PmMoney
+  old_mode?: PmRepeatMode | null
+  new_mode?: PmRepeatMode | null
+  old_flag?: boolean | null
+  new_flag?: boolean | null
+  affected_offices: number
+  skipped_offices: number
+  stale: boolean
+}
+
+export interface PmReview {
+  entries: PmReviewEntry[]
+  totals: { entries: number; affected_offices: number; skipped_offices: number }
+}

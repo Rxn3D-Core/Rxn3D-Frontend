@@ -24,7 +24,6 @@ const BASE = "/library/pricing-manager"
 let state
 let scenario
 let requests
-let handlers = []
 
 function reset() {
   state = {
@@ -83,7 +82,15 @@ function resolve(scopeType, scopeId, key) {
 function draftOverlay(scopeType, scopeId, key) {
   const e = state.draft?.entries.get(entryKey(scopeType, scopeId, key))
   if (!e) return null
-  return { op: e.op, value: e.op === "set" ? money(e.value) : null, mode: e.mode ?? null, flag: e.flag ?? null }
+  // For a clear, value is what the scope inherits afterwards (group value, else Lab Default).
+  const inherited = () => {
+    if (scopeType === "office") {
+      const g = findGroup(findOffice(scopeId)?.group_id)
+      if (g && has(g.template, key)) return g.template[key]
+    }
+    return state.lab[key] ?? null
+  }
+  return { op: e.op, value: e.op === "set" ? money(e.value) : e.op === "clear" ? money(inherited()) : null, mode: e.mode ?? null, flag: e.flag ?? null }
 }
 
 function buildField(def, scopeType, scopeId) {
@@ -239,18 +246,153 @@ function bulkAdjust(body) {
   return { fields, skipped }
 }
 
+
+// ---------- scopes, groups, membership (FE-2) ----------
+const allDefs = () => Object.values(seed.sections).flat().flatMap((rec) => rec.fields.map((f) => ({ ...f, record: rec })))
+const defByKey = (key) => allDefs().find((d) => d.key === key)
+const ownCount = (officeId) => Object.values(state.officeOverrides[officeId] ?? {}).filter((v) => v !== null && v !== undefined).length
+const memberCount = (groupId) => state.offices.filter((o) => o.group_id === groupId).length
+const groupOut = (g) => ({ id: g.id, name: g.name, member_count: memberCount(g.id) })
+
+function joinPreview(groupId, officeId) {
+  const g = findGroup(groupId)
+  const own = state.officeOverrides[officeId] ?? {}
+  const replace = []
+  let fill = 0
+  for (const [key, gv] of Object.entries(g?.template ?? {})) {
+    const d = defByKey(key)
+    if (has(own, key) && own[key] !== null) {
+      replace.push({ field_key: key, label: d?.label ?? key, record_name: d?.record?.name ?? null, office_value: money(own[key]), group_value: money(gv) })
+    } else fill += 1
+  }
+  const keep = Object.keys(own).filter((k) => own[k] !== null && !has(g?.template ?? {}, k)).length
+  return { replace, fill_count: fill, keep_count: keep }
+}
+
+function leavePreview(groupId) {
+  const g = findGroup(groupId)
+  return {
+    delete: Object.entries(g?.template ?? {}).map(([key, gv]) => {
+      const d = defByKey(key)
+      return { field_key: key, label: d?.label ?? key, record_name: d?.record?.name ?? null, group_value: money(gv), fallback_value: money(state.lab[key]) }
+    }),
+  }
+}
+
+function reviewData() {
+  const d = state.draft
+  const entries = []
+  let n = 0
+  for (const e of d?.entries.values() ?? []) {
+    n += 1
+    const def = defByKey(e.field_key)
+    const sid = e.scope_type === "lab" ? 0 : e.scope_id
+    const base = {
+      entry_id: n,
+      kind: e.kind ?? "price",
+      scope_type: e.scope_type,
+      scope_id: e.scope_id,
+      scope_name: scopeName(e.scope_type, e.scope_id),
+      field_key: e.field_key,
+      op: e.op,
+      label: def?.label ?? e.field_key,
+      record_name: def?.record?.name ?? null,
+      old: null,
+      new: null,
+      affected_offices: 0,
+      skipped_offices: 0,
+      stale: !!e.stale,
+    }
+    if (base.kind === "membership") {
+      const officeId = Number(e.field_key.replace("member:", ""))
+      base.label = findOffice(officeId)?.name ?? `Office ${officeId}`
+      base.record_name = null
+      base.affected_offices = 1
+    } else if (base.kind === "required") {
+      base.old_flag = !!state.required[sid]?.[e.field_key]
+      base.new_flag = !!e.flag
+      base.affected_offices = 1
+    } else if (base.kind === "repeat") {
+      const r = state.repeat?.[e.field_key] ?? { mode: def?.mode ?? "none", value: def?.value ?? null }
+      base.old = money(r.value); base.old_mode = r.mode
+      base.new = e.op === "set" ? money(e.value) : null; base.new_mode = e.mode ?? null
+    } else {
+      base.old = money(resolve(e.scope_type, sid, e.field_key).value)
+      base.new = e.op === "set" ? money(e.value) : money(resolve("lab", 0, e.field_key).value)
+      if (e.scope_type === "lab") {
+        const skipped = state.offices.filter((o) => has(state.officeOverrides[o.id], e.field_key)).length
+        base.skipped_offices = skipped
+        base.affected_offices = state.offices.length - skipped
+      } else if (e.scope_type === "group") {
+        const members = state.offices.filter((o) => o.group_id === e.scope_id)
+        const skipped = members.filter((o) => has(state.officeOverrides[o.id], e.field_key)).length
+        base.skipped_offices = skipped
+        base.affected_offices = members.length - skipped
+      } else base.affected_offices = 1
+    }
+    entries.push(base)
+  }
+  return { entries, totals: { entries: entries.length, affected_offices: entries.reduce((a, x) => a + x.affected_offices, 0), skipped_offices: entries.reduce((a, x) => a + x.skipped_offices, 0) } }
+}
+
+function routeMore({ res, url, sub, body, m }) {
+  if (m === "GET" && sub === "/scopes") {
+    const q = (url.searchParams.get("q") || "").toLowerCase()
+    const connections = state.offices
+      .filter((o) => !q || o.name.toLowerCase().includes(q))
+      .map((o) => ({ office_id: o.id, name: o.name, type: "office", group_id: o.group_id, group_name: findGroup(o.group_id)?.name ?? null, has_office_prices: ownCount(o.id) > 0 }))
+    ok(res, { groups: state.groups.map(groupOut), connections })
+    return true
+  }
+  if (sub === "/groups" && m === "GET") { ok(res, state.groups.map(groupOut)); return true }
+  if (sub === "/groups" && m === "POST") {
+    const name = String(body?.name ?? "").trim()
+    if (!name) { send(res, 422, { success: false, message: "The name field is required.", errors: { name: ["The name field is required."] } }); return true }
+    if (state.groups.some((g) => g.name.toLowerCase() === name.toLowerCase())) { send(res, 422, { success: false, message: "A group with this name already exists.", errors: { name: ["A group with this name already exists."] } }); return true }
+    const g = { id: Math.max(0, ...state.groups.map((x) => x.id)) + 1, name, template: {} }
+    state.groups.push(g)
+    send(res, 201, { success: true, message: "created", data: groupOut(g) })
+    return true
+  }
+  const one = /^\/groups\/(\d+)$/.exec(sub)
+  if (one) {
+    const g = findGroup(one[1])
+    if (!g) { send(res, 404, { success: false, message: "Group not found" }); return true }
+    if (m === "PUT") {
+      const name = String(body?.name ?? "").trim()
+      if (!name) { send(res, 422, { success: false, message: "The name field is required." }); return true }
+      g.name = name
+      ok(res, groupOut(g))
+      return true
+    }
+    if (m === "DELETE") {
+      if (memberCount(g.id) > 0) { send(res, 422, { success: false, message: "Only an empty group can be deleted. Remove its members first." }); return true }
+      state.groups = state.groups.filter((x) => x.id !== g.id)
+      ok(res, null)
+      return true
+    }
+  }
+  const members = /^\/groups\/(\d+)\/members$/.exec(sub)
+  if (members && m === "GET") {
+    const q = (url.searchParams.get("q") || "").toLowerCase()
+    ok(res, state.offices.filter((o) => o.group_id === Number(members[1]) && (!q || o.name.toLowerCase().includes(q))).map((o) => ({ office_id: o.id, name: o.name, type: "office", joined_at: "2026-11-01T10:00:00Z", office_price_count: ownCount(o.id) })))
+    return true
+  }
+  const prev = /^\/groups\/(\d+)\/(join|leave)-preview$/.exec(sub)
+  if (prev && m === "POST") {
+    ok(res, prev[2] === "join" ? joinPreview(Number(prev[1]), Number(body.office_id)) : leavePreview(Number(prev[1])))
+    return true
+  }
+  if (m === "GET" && sub === "/draft/review") { ok(res, reviewData()); return true }
+  return false
+}
+
 // ---------- routing ----------
 const PERMS = {
   edit: ["access_product_management", "view_product", "update_product", "view_users"],
   view: ["access_product_management", "view_product", "view_users"],
   none: ["view_users"],
 }
-
-export function addHandler(fn) {
-  handlers.push(fn)
-}
-
-const ctx = () => ({ state, scenario, seed, send, ok, money, round2, findGroup, findOffice, resolve, buildField, rowFor, draftSummary, scopeName, ensureDraft, entryKey, has, requests })
 
 http
   .createServer((req, res) => {
@@ -297,9 +439,8 @@ http
         if (m === "PUT" && sub === "/draft/entries") return ok(res, putEntries(body))
         if (m === "POST" && sub === "/draft/entries/remove") return ok(res, removeEntries(body))
         if (m === "POST" && sub === "/draft/bulk-adjust") return ok(res, bulkAdjust(body))
-        for (const h of handlers) {
-          if (h(ctx(), { req, res, url, sub, body, m })) return
-        }
+        const routed = routeMore({ res, url, sub, body, m })
+        if (routed) return
         return send(res, 404, { success: false, message: `No mock for ${m} ${sub}` })
       }
 
