@@ -1293,6 +1293,44 @@
     "title": "Pricing Manager",
     "subtitle": "Edit prices in one place. Product Management still owns which fields, stages and add-ons exist.",
     "viewOnly": "View only",
+    "publications": {
+      "open": "Publications: {{count}}",
+      "title": "Publications",
+      "description": "Price changes that are scheduled, applying, or need attention.",
+      "loading": "Loading...",
+      "empty": "No scheduled or unfinished publications."
+    },
+    "logs": {
+      "link": "Price Change Logs",
+      "back": "Back to Pricing Manager",
+      "title": "Price Change Logs",
+      "subtitle": "Every published price change, newest first. Times are shown in the lab's time zone.",
+      "filters": "Filters",
+      "scope": "Scope",
+      "allScopes": "All scopes",
+      "groupOption": "Group: {{name}}",
+      "product": "Product",
+      "allProducts": "All products",
+      "author": "Author",
+      "allAuthors": "All authors",
+      "from": "From",
+      "to": "To",
+      "text": "Search text",
+      "textPlaceholder": "Product, field, scope or author",
+      "loading": "Loading the log...",
+      "error": "Could not load the log.",
+      "emptyFiltered": "No changes match these filters.",
+      "empty": "No price changes have been published yet.",
+      "published": "Published",
+      "effective": "Effective",
+      "change": "Change",
+      "oldNew": "Old to new",
+      "offices": "Offices",
+      "applied": "Applied {{applied}}, skipped {{skipped}}",
+      "jump": "Jump to change",
+      "snapshotTitle": "This row no longer exists",
+      "snapshotBody": "The product or field was removed or changed. This is what was saved when the change was published."
+    },
     "draft": {
       "count": "Unpublished draft changes: {{count}}",
       "none": "No draft changes",
@@ -1381,12 +1419,12 @@
       "draft": "Draft"
     },
     "table": {
+      "actions": "Actions",
       "selectAll": "Select all rows on this page",
       "record": "Name",
       "category": "Category",
       "effectivePrice": "Effective price",
       "source": "Source",
-      "actions": "Actions",
       "selectRow": "Select {{name}}",
       "hideDetail": "Hide pricing detail",
       "showDetail": "Show pricing detail",
@@ -1405,6 +1443,40 @@
       "groupNamed": "Group: {{name}}",
       "group": "Group",
       "labDefault": "Lab Default"
+    },
+    "schedule": {
+      "past": "Choose a time in the future.",
+      "incomplete": "Choose a date and a time.",
+      "invalid": "That date or time is not valid.",
+      "date": "Date",
+      "time": "Time",
+      "zone": "Lab time: {{zone}}"
+    },
+    "batch": {
+      "actionFailed": "Could not update the publication",
+      "entries": "Changes: {{count}}",
+      "scheduledFor": "Goes live about {{when}}. It applies within about 1 to 2 minutes of that time, not to the second.",
+      "progress": "Offices updated",
+      "offices": "Offices updated: {{done}} of {{total}}",
+      "failedOffices": "Failed: {{count}}",
+      "applying": "The change is applying. Prices switch within about 1 to 2 minutes, not to the second.",
+      "retry": "Retry the failed offices",
+      "saveTime": "Save new time",
+      "cancelAsk": "Cancel this publication? Its changes go back into your draft.",
+      "cancelYes": "Cancel publication",
+      "keep": "Keep it",
+      "reschedule": "Change the time",
+      "cancel": "Cancel publication",
+      "status": {
+        "draft": "Draft",
+        "scheduled": "Scheduled",
+        "queued": "Queued",
+        "applying": "Applying",
+        "applied": "Applied",
+        "partial": "Partly applied: some offices failed",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      }
     },
     "groups": {
       "createFailed": "Could not create the group.",
@@ -1466,12 +1538,6 @@
       "fallback": "Lab Default after leaving",
       "leaveKeep": "Prices set for this office alone are kept."
     },
-    "repeat": {
-      "noCharge": "No charge",
-      "full": "Full stage price",
-      "setPercent": "Set percentage",
-      "percentOf": "{{value}}% of stage price"
-    },
     "connection": {
       "fallbackName": "Office {{id}}",
       "label": "Connection",
@@ -1481,6 +1547,9 @@
       "loading": "Loading offices...",
       "noResults": "No offices match your search."
     },
+    "apply": {
+      "button": "Apply changes"
+    },
     "modal": {
       "restore": "Restore",
       "maximize": "Maximize",
@@ -1488,12 +1557,50 @@
     },
     "required": {
       "label": "Require {{addon}} for this office on {{product}}",
-      "text": "Required for this office"
+      "text": "Required for this office",
+      "yes": "Required",
+      "no": "Not required"
     },
     "entry": {
       "text": "Edit the prices of these records for your lab, offices and groups.",
       "edit": "Open {{section}} prices in Pricing Manager",
       "view": "View {{section}} prices in Pricing Manager"
+    },
+    "review": {
+      "notMember": "Not in the group",
+      "joins": "In the group",
+      "member": "In the group",
+      "leaves": "Not in the group",
+      "inherit": "Inherited",
+      "publishFailed": "Could not publish.",
+      "discardFailed": "Could not discard the draft.",
+      "publishedTitle": "Publication",
+      "title": "Review price changes",
+      "description": "Every unpublished change in Lab Default, groups and offices. Nothing changes until you publish.",
+      "done": "Done",
+      "discardAsk": "Discard all draft changes? This cannot be undone.",
+      "discardYes": "Discard draft",
+      "keepDraft": "Keep draft",
+      "discard": "Discard draft",
+      "back": "Keep editing",
+      "publishNow": "Publish now",
+      "schedule": "Schedule",
+      "starting": "Starting...",
+      "loading": "Loading the draft...",
+      "loadFailed": "Could not load the draft.",
+      "empty": "There are no draft changes.",
+      "staleNote": "{{count}} changes are out of date: the price changed after you edited it. You can still publish them.",
+      "change": "Change",
+      "old": "Old",
+      "new": "New",
+      "affected": "Offices affected",
+      "skipped": "Skipped (own price)",
+      "stale": "Changed since you edited it",
+      "totals": "{{entries}} changes · {{affected}} office updates · {{skipped}} skipped",
+      "when": "When should this apply?",
+      "modeNow": "Publish now",
+      "modeSchedule": "Schedule for a date and time ({{zone}})",
+      "timingNote": "A change applies within about 1 to 2 minutes of the chosen time, not to the second. Invoices that already exist keep their prices."
     },
     "nav": {
       "label": "Pricing sections",
@@ -1514,6 +1621,12 @@
       "readonly": "Read-only",
       "current": "Current",
       "inactive": "Not applicable"
+    },
+    "repeat": {
+      "noCharge": "No charge",
+      "full": "Full stage price",
+      "setPercent": "Set percentage",
+      "percentOf": "{{value}}% of stage price"
     },
     "sections": {
       "products": "Products",

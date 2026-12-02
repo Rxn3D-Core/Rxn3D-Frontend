@@ -1,31 +1,44 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Loader2, Search, ShieldAlert, SlidersHorizontal, X } from "lucide-react"
+import { History, Layers, Loader2, Search, ShieldAlert, SlidersHorizontal, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ApplyChangesButton } from "@/components/pricing-manager/apply-changes-button"
 import { BulkAdjustModal } from "@/components/pricing-manager/bulk-adjust-modal"
 import { InvoiceModeBanner } from "@/components/pricing-manager/invoice-mode-banner"
 import { ManageGroupsModal } from "@/components/pricing-manager/manage-groups-modal"
 import { RequiredAddonCheckbox } from "@/components/pricing-manager/required-addon-checkbox"
+import { PublicationsModal } from "@/components/pricing-manager/publications-modal"
+import { ReviewModal } from "@/components/pricing-manager/review-modal"
 import { ScopeBar } from "@/components/pricing-manager/scope-bar"
 import { ScopePicker } from "@/components/pricing-manager/scope-picker"
 import { SectionNav } from "@/components/pricing-manager/section-nav"
 import { SectionTable } from "@/components/pricing-manager/section-table"
 import { useAuth } from "@/contexts/auth-context"
-import { usePricingDraft, usePricingReview, usePricingSection, useRequiredAddons } from "@/hooks/use-pricing-manager"
+import { usePricingBatches, usePricingDraft, usePricingReview, usePricingSection, useRequiredAddons } from "@/hooks/use-pricing-manager"
 import { usePricingEdits } from "@/hooks/use-pricing-edits"
 import { pricingManagerAccess } from "@/lib/pricing-manager/access"
 import { requiredFieldFor, rowHasDetail, STAGE_ONLY_TABS } from "@/lib/pricing-manager/fields"
 import { PRICING_MANAGER_PATH, parseSection, sectionsForView, type InvoiceView } from "@/lib/pricing-manager/sections"
 import { readUiValue, writeUiValue } from "@/lib/pricing-manager/ui-storage"
+import { useViewerTimeZone } from "@/lib/timezone/use-viewer-time-zone"
 import { isPricingManagerDisabled, isPricingManagerForbidden } from "@/services/pricing-manager-service"
 import type { PmField, PmRow, PmScope, PmScopeType, PmSectionId } from "@/types/pricing-manager"
 
 const PER_PAGE_OPTIONS = [25, 50, 100] as const
 const ALL = "__all__"
+
+/** "Jump to change" from the change log: `?highlight=<record id>&hl_tab=<tab>&hl_page=<n>` next to section and scope. */
+function parseJump(params: URLSearchParams): { recordId: number; tab: string | null; page: number } | null {
+  const recordId = Number(params.get("highlight"))
+  if (!Number.isFinite(recordId) || recordId <= 0) return null
+  const page = Number(params.get("hl_page"))
+  return { recordId, tab: params.get("hl_tab"), page: Number.isFinite(page) && page > 0 ? page : 1 }
+}
 
 /** `?scope=office&scope_id=7`. A non-lab scope without an id means "choose one first". */
 function parseScope(params: URLSearchParams): PmScope {
@@ -104,17 +117,50 @@ export function PricingManagerPage() {
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [detailTabs, setDetailTabs] = useState<Record<number, string>>({})
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [pubsOpen, setPubsOpen] = useState(false)
+  const timeZone = useViewerTimeZone()
+  // Jump from the change log: read once, apply after the first reset, then drop the params from the URL.
+  const [jump] = useState(() => parseJump(new URLSearchParams(searchParams?.toString() ?? "")))
+  const jumpPending = useRef(jump)
+  const [highlightId, setHighlightId] = useState<number | null>(null)
   const [groupsOpen, setGroupsOpen] = useState(false)
 
   const scopeKey = `${scope.type}:${scope.id ?? 0}`
+  const lastResetKey = useRef<string | null>(null)
   useEffect(() => {
+    // Runs when the section or scope changes (React strict mode runs effects twice: the same key is skipped).
+    const key = `${section}|${scopeKey}`
+    if (lastResetKey.current === key) return
+    lastResetKey.current = key
     // Other sections have other categories; selection belongs to one section and scope.
     setCategory("")
     setStatus("")
-    setPage(1)
     setSelected(new Set())
-    setExpanded(new Set())
+    const j = jumpPending.current
+    jumpPending.current = null
+    if (j) {
+      setPage(j.page)
+      setExpanded(new Set([j.recordId]))
+      if (j.tab) setDetailTabs((prev) => ({ ...prev, [j.recordId]: j.tab as string }))
+      setHighlightId(j.recordId)
+      const params = new URLSearchParams(window.location.search)
+      for (const k of ["highlight", "hl_tab", "hl_page"]) params.delete(k)
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false })
+    } else {
+      setPage(1)
+      setExpanded(new Set())
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section, scopeKey])
+
+  // Clicking anywhere clears the highlight (handoff: "clicking away clears it").
+  useEffect(() => {
+    if (highlightId === null) return
+    const clear = () => setHighlightId(null)
+    document.addEventListener("pointerdown", clear, { once: true })
+    return () => document.removeEventListener("pointerdown", clear)
+  }, [highlightId])
 
   const query = { scope, search, category, status, sort, page, per_page: perPage }
   // A non-lab scope needs a chosen office or group before there is anything to load.
@@ -122,6 +168,7 @@ export function PricingManagerPage() {
   const sectionQuery = usePricingSection(section, query, access !== "none" && scopeChosen)
   const draftQuery = usePricingDraft(access !== "none")
   const draft = draftQuery.data ?? null
+  const batchesQuery = usePricingBatches(access !== "none")
   const edits = usePricingEdits(scope, canEdit, draft?.version)
   // Required add-ons exist for an office only. Published flags come from endpoint 17, drafts from the review.
   const isOffice = scope.type === "office" && scope.id !== null && access !== "none"
@@ -136,6 +183,12 @@ export function PricingManagerPage() {
     if (meta?.categories?.length) return meta.categories
     return [...new Set(rows.map((r) => r.record.category).filter((c): c is string => !!c))].sort()
   }, [meta, rows])
+
+  // Bring the highlighted row into view once its page has loaded.
+  const highlightedLoaded = highlightId !== null && rows.some((r) => r.record.id === highlightId)
+  useEffect(() => {
+    if (highlightedLoaded) document.querySelector(`[data-testid="pm-row-${highlightId}"]`)?.scrollIntoView({ block: "center" })
+  }, [highlightedLoaded, highlightId])
 
   const expandableIds = rows.filter((r) => rowHasDetail(r, hiddenTabs)).map((r) => r.record.id)
   const selectedRows = rows.filter((r) => selected.has(r.record.id))
@@ -229,6 +282,20 @@ export function PricingManagerPage() {
                 {t("pricingManager.viewOnly", "View only")}
               </span>
             ) : null}
+            {batchesQuery.data && batchesQuery.data.length > 0 ? (
+              <Button type="button" variant="outline" className="h-11 text-base" onClick={() => setPubsOpen(true)} data-testid="pm-publications-open">
+                <Layers className="mr-2 h-5 w-5" aria-hidden="true" />
+                {t("pricingManager.publications.open", "Publications: {{count}}", { count: batchesQuery.data.length })}
+              </Button>
+            ) : null}
+            <Link
+              href={`${PRICING_MANAGER_PATH}/change-logs`}
+              data-testid="pm-change-logs-link"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-base font-medium text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+            >
+              <History className="h-5 w-5" aria-hidden="true" />
+              {t("pricingManager.logs.link", "Price Change Logs")}
+            </Link>
             <span
               data-testid="pm-draft-indicator"
               className={
@@ -429,6 +496,7 @@ export function PricingManagerPage() {
             onClearOverride={edits.onClearOverride}
             onUndoDraft={edits.onUndoDraft}
             renderFieldExtra={renderFieldExtra}
+            highlightRecordId={highlightId}
           />
         )}
 
@@ -456,6 +524,9 @@ export function PricingManagerPage() {
         ) : null}
       </main>
 
+      {canEdit ? <ApplyChangesButton count={draft?.entries_count ?? 0} onClick={() => setReviewOpen(true)} /> : null}
+      <ReviewModal open={reviewOpen} onOpenChange={setReviewOpen} timeZone={timeZone} canEdit={canEdit} />
+      <PublicationsModal open={pubsOpen} onOpenChange={setPubsOpen} timeZone={timeZone} canEdit={canEdit} />
       <ManageGroupsModal open={groupsOpen} onOpenChange={setGroupsOpen} canEdit={canEdit} initialGroupId={scope.type === "group" ? scope.id : null} />
 
       {canEdit ? (
