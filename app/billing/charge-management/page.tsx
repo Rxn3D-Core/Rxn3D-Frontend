@@ -29,6 +29,7 @@ import {
   Printer,
   Pencil,
   RotateCcw,
+  Lock,
   Mail,
   X,
   ExternalLink,
@@ -120,6 +121,7 @@ import {
 import { StatementEmailRichTextEditor } from "@/components/statement-email-rich-text-editor"
 import { addDays, format } from "date-fns"
 import { zonedNow } from "@/lib/timezone/index"
+import { readPriceLock } from "@/lib/pricing-manager/price-lock"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 import { useStatementSettings } from "@/hooks/use-statement-settings"
 import { defaultDueDays } from "@/lib/statement-settings"
@@ -173,6 +175,9 @@ type ChargeRow = {
   gross: string
   dueDate: string
   status: string
+  /** RXN-162: the invoice keeps its price (read only). */
+  priceLocked?: boolean
+  pricedAt?: string | null
 }
 
 type StatementOfficeGroup = {
@@ -397,6 +402,11 @@ function ChargeSortableHeader({
 }
 
 function billingInvoiceToRows(inv: BillingInvoice): ChargeRow[] {
+  const lock = readPriceLock(inv)
+  return billingInvoiceToRowsBase(inv).map((row) => ({ ...row, priceLocked: lock.locked, pricedAt: lock.pricedAt }))
+}
+
+function billingInvoiceToRowsBase(inv: BillingInvoice): ChargeRow[] {
   const patient = inv.slip?.case?.patient_name ?? "—"
   const officeName = inv.office?.name
   const officeNameLabel = officeName?.trim() || "—"
@@ -1633,7 +1643,9 @@ export default function ChargeManagementPage() {
       return
     }
     const ok = window.confirm(
-      "Regenerate this invoice from the slip? The current invoice will be replaced with a new number and recalculated totals. Manual pricing edits will not be kept.",
+      charge.priceLocked
+        ? "Regenerate this invoice from the slip? The prices locked on this invoice stay as they are: price changes made since do not apply. Manual pricing edits will not be kept."
+        : "Regenerate this invoice from the slip? The current invoice will be replaced with a new number and recalculated totals. Manual pricing edits will not be kept.",
     )
     if (!ok) return
     setRegeneratingSlipId(charge.slipId)
@@ -2628,6 +2640,17 @@ export default function ChargeManagementPage() {
                             <Check className="h-3.5 w-3.5" />
                           )}
                         </Button>
+                        {charge.priceLocked ? (
+                          <span
+                            className="inline-flex h-7 w-7 items-center justify-center text-[#0B4A82]"
+                            role="img"
+                            aria-label={t("priceLock.label", "Price locked")}
+                            title={t("priceLock.rowTitle", "Price locked. Price changes made later do not change this invoice.")}
+                            data-testid={`charge-row-${charge.billingInvoiceId}-price-lock`}
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                          </span>
+                        ) : null}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -2637,9 +2660,13 @@ export default function ChargeManagementPage() {
                             !charge.slipId ||
                             (regenerateInvoiceLoading && regeneratingSlipId === charge.slipId)
                           }
-                          title={t("chargeManagement.regenerateInvoice", {
-                            defaultValue: "Regenerate invoice from slip",
-                          })}
+                          title={
+                            charge.priceLocked
+                              ? t("priceLock.regenerateTitle", "Regenerate (keeps the locked prices)")
+                              : t("chargeManagement.regenerateInvoice", {
+                                  defaultValue: "Regenerate invoice from slip",
+                                })
+                          }
                           onClick={() => void handleRegenerateInvoice(charge)}
                         >
                           {regenerateInvoiceLoading && regeneratingSlipId === charge.slipId ? (

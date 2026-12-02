@@ -1,5 +1,7 @@
 "use client"
 
+import { PriceLockedIndicator } from "@/components/billing/price-locked-indicator"
+import { readPriceLock } from "@/lib/pricing-manager/price-lock"
 import { toZonedWallDate } from "@/lib/timezone/index"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 import { useEffect, useState } from "react"
@@ -187,6 +189,7 @@ export function ProductInvoiceDetailDialog({ invoiceId, canManage, onClose }: Pr
               </div>
             ) : (
               <div className="space-y-6">
+                <PriceLockedIndicator invoice={invoice} variant="note" testId="product-invoice-detail-price-lock" />
                 {canManage && (
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                     <div className="w-full sm:w-56">
@@ -279,7 +282,11 @@ export function ProductInvoiceDetailDialog({ invoiceId, canManage, onClose }: Pr
               {confirm === "delete" ? t("productInvoicing.detail.deleteConfirmTitle") : t("productInvoicing.detail.regenerateConfirmTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm === "delete" ? t("productInvoicing.detail.deleteConfirmBody") : t("productInvoicing.detail.regenerateConfirmBody")}
+              {confirm === "delete"
+                ? t("productInvoicing.detail.deleteConfirmBody")
+                : readPriceLock(invoice).locked
+                  ? t("priceLock.regenerateBody", "The lines are rebuilt from the slip. The prices locked on this invoice stay as they are: price changes made since do not apply. The invoice number stays the same.")
+                  : t("productInvoicing.detail.regenerateConfirmBody")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

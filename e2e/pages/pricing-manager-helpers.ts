@@ -31,8 +31,8 @@ export async function mockState(page: Page) {
 /** Seeds a lab admin session in the browser. The permissions list must match the mock's scenario. */
 export async function signInLabAdmin(page: Page, access: "edit" | "view" | "none" = "edit") {
   const perms = {
-    edit: ["access_product_management", "view_product", "update_product", "view_users"],
-    view: ["access_product_management", "view_product", "view_users"],
+    edit: ["access_product_management", "view_product", "update_product", "view_users", "view_billing", "manage_billing"],
+    view: ["access_product_management", "view_product", "view_users", "view_billing"],
     none: ["view_users"],
   }[access]
   await page.addInitScript(

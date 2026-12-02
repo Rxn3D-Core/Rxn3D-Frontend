@@ -133,8 +133,9 @@ export function SectionTable({
                     data-testid={`pm-row-${id}`}
                     data-highlight={highlightRecordId === id ? "true" : undefined}
                     className={cn(
-                      "border-b border-[#EEEEEE] align-top transition-colors duration-200 hover:bg-[#eaf4fd]",
-                      highlightRecordId === id && "bg-[#FFFBCC]",
+                      "border-b border-[#EEEEEE] align-top transition-colors duration-200",
+                      // The jumped-to row stays light yellow even under the pointer.
+                      highlightRecordId === id ? "bg-[#FFFBCC] hover:bg-[#FFFBCC]" : "hover:bg-[#eaf4fd]",
                     )}
                   >
                     {canEdit ? (

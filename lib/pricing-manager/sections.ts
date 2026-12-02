@@ -15,6 +15,13 @@ export const PM_SECTIONS: readonly PmSectionDef[] = [
   { id: "products", labelKey: "products", defaultLabel: "Products", pmPath: "/lab-product-library/products" },
   { id: "addons", labelKey: "addons", defaultLabel: "Add-ons", pmPath: "/lab-product-library/add-ons" },
   { id: "stages", labelKey: "stages", defaultLabel: "Stages", pmPath: "/lab-product-library/stages", stageOnly: true },
+  {
+    id: "repeat_stages",
+    labelKey: "repeat_stages",
+    defaultLabel: "Repeat Stages",
+    pmPath: "/lab-product-library/stages",
+    stageOnly: true,
+  },
   { id: "materials", labelKey: "materials", defaultLabel: "Materials", pmPath: "/lab-product-library/material" },
   { id: "abutments", labelKey: "abutments", defaultLabel: "Abutments", pmPath: "/lab-product-library/abutment-library" },
   { id: "implants", labelKey: "implants", defaultLabel: "Implant Library", pmPath: "/lab-product-library/implant-library" },

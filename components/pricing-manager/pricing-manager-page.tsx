@@ -12,6 +12,7 @@ import { BulkAdjustModal } from "@/components/pricing-manager/bulk-adjust-modal"
 import { InvoiceModeBanner } from "@/components/pricing-manager/invoice-mode-banner"
 import { ManageGroupsModal } from "@/components/pricing-manager/manage-groups-modal"
 import { RequiredAddonCheckbox } from "@/components/pricing-manager/required-addon-checkbox"
+import { RepeatStagesTable } from "@/components/pricing-manager/repeat-stages-table"
 import { PublicationsModal } from "@/components/pricing-manager/publications-modal"
 import { ReviewModal } from "@/components/pricing-manager/review-modal"
 import { ScopeBar } from "@/components/pricing-manager/scope-bar"
@@ -412,13 +413,13 @@ export function PricingManagerPage() {
           </label>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" size="lg" className="text-base" disabled={expandableIds.length === 0} onClick={() => setExpanded(new Set(expandableIds))} data-testid="pm-expand-all">
+            <Button type="button" variant="secondary" size="lg" className="text-base" disabled={expandableIds.length === 0 || section === "repeat_stages"} onClick={() => setExpanded(new Set(expandableIds))} data-testid="pm-expand-all">
               {t("pricingManager.filters.expandAll", "Expand all")}
             </Button>
             <Button type="button" variant="secondary" size="lg" className="text-base" disabled={expanded.size === 0} onClick={() => setExpanded(new Set())} data-testid="pm-collapse-all">
               {t("pricingManager.filters.collapseAll", "Collapse all")}
             </Button>
-            {canEdit ? (
+            {canEdit && section !== "repeat_stages" ? (
               <Button type="button" variant="outline" size="lg" className="text-base" disabled={selected.size === 0} onClick={() => setBulkOpen(true)} data-testid="pm-bulk-open">
                 <SlidersHorizontal className="mr-2 h-5 w-5" aria-hidden="true" />
                 {t("pricingManager.bulk.open", "Bulk Adjust")}
@@ -475,6 +476,8 @@ export function PricingManagerPage() {
               ? t("pricingManager.emptySearch", "No records match \"{{search}}\".", { search })
               : t("pricingManager.empty", "No records in this section have prices to edit.")}
           </div>
+        ) : section === "repeat_stages" ? (
+          <RepeatStagesTable rows={rows} scope={scope} canEdit={canEdit} isFetching={sectionQuery.isFetching} draftVersion={draft?.version} />
         ) : (
           <SectionTable
             section={section}
