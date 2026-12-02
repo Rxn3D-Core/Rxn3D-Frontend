@@ -1,0 +1,259 @@
+import { test, expect } from "@playwright/test"
+import {
+  expectNoHorizontalOverflow,
+  mockRequests,
+  mockState,
+  openPricingManager,
+  resetMock,
+  signInLabAdmin,
+  textSmallerThan,
+} from "../pages/pricing-manager-helpers"
+
+// RXN-168 (FE-1): Pricing Manager shell and Lab Default grid, against the mock API (e2e/mock/rxn-162-mock-api.mjs).
+// Start the mock on 8162 and the app copy on 3162 with NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8162.
+test.describe.configure({ mode: "serial", timeout: 120_000 }) // one mock, one state; first test pays the compile
+
+test.describe("Pricing Manager FE-1 @ laptop", () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  test("loads with all sections and only Lab Default live @smoke", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+
+    for (const id of ["products", "addons", "stages", "materials", "abutments", "implants", "advanced_fields"]) {
+      await expect(page.getByTestId(`pm-section-${id}`)).toBeVisible()
+    }
+    await expect(page.getByTestId("pm-scope-lab")).toBeEnabled()
+    await expect(page.getByTestId("pm-scope-office")).toBeDisabled()
+    await expect(page.getByTestId("pm-scope-group")).toBeDisabled()
+    // Lab Default has no Source column.
+    await expect(page.getByTestId("pm-table")).toBeVisible()
+    await expect(page.getByRole("columnheader", { name: "Source" })).toHaveCount(0)
+    // Invoice banner says it is display only.
+    await expect(page.getByTestId("pm-invoice-banner-note")).toContainText("Display only")
+    // No CSV controls.
+    await expect(page.getByText(/csv|import|export/i)).toHaveCount(0)
+  })
+
+  test("blank and $0.00 look different", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+
+    // Clear Aligners is blank, Single Crown is a real price.
+    const blank = page.getByTestId("pm-price-product_base:9")
+    await expect(blank).toHaveAttribute("data-money-state", "blank")
+    await expect(blank).toHaveValue("")
+    await expect(page.getByTestId("pm-price-product_base:9-blank")).toContainText("Not set")
+
+    // Flipper wire clasp is an explicit $0.00.
+    await page.getByTestId("pm-expand-3").click()
+    await page.getByTestId("pm-detail-tab-3-addons").click()
+    const zero = page.getByTestId("pm-price-addon_price:3:13")
+    await expect(zero).toHaveAttribute("data-money-state", "zero")
+    await expect(zero).toHaveValue("0.00")
+    await expect(page.getByTestId("pm-price-addon_price:3:13-zero")).toContainText("Explicit $0.00")
+    // The acrylic clasp next to it is blank, not zero.
+    await expect(page.getByTestId("pm-price-addon_price:3:15")).toHaveAttribute("data-money-state", "blank")
+  })
+
+  test("master/detail shows only configured tabs and a Product Management link", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+
+    // Single price rows edit directly; the denture expands into Grades / Stages / Add-ons only.
+    await expect(page.getByTestId("pm-price-product_base:5")).toBeVisible()
+    await expect(page.getByTestId("pm-expand-5")).toHaveCount(0)
+    await page.getByTestId("pm-show-detail-2").click()
+    await expect(page.getByTestId("pm-detail-tab-2-grades")).toBeVisible()
+    await expect(page.getByTestId("pm-detail-tab-2-stages")).toBeVisible()
+    await expect(page.getByTestId("pm-detail-tab-2-addons")).toBeVisible()
+    await expect(page.getByTestId("pm-detail-tab-2-materials")).toHaveCount(0)
+    await expect(page.getByTestId("pm-price-grade_price:2:1")).toHaveValue("250.00")
+    await page.getByTestId("pm-detail-tab-2-stages").click()
+    await expect(page.getByTestId("pm-price-stage_grade_price:2:5:2")).toHaveValue("145.00")
+    // Flipper tiers are edited by range, not one cell per tooth count.
+    await page.getByTestId("pm-expand-3").click()
+    await expect(page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:3-5")).toContainText("3-5 teeth")
+    await expect(page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:3-5").locator("input")).toHaveValue("130.00")
+    // The eye opens the record in Product Management.
+    await expect(page.getByTestId("pm-eye-5")).toHaveAttribute("href", "/lab-product-library/products")
+    // Expand all / Collapse all.
+    await page.getByTestId("pm-collapse-all").click()
+    await expect(page.getByTestId("pm-expanded-2")).toHaveCount(0)
+    await page.getByTestId("pm-expand-all").click()
+    await expect(page.getByTestId("pm-expanded-2")).toBeVisible()
+  })
+
+  test("an edit is a server draft overlay that survives section, filter and reload", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+
+    const input = page.getByTestId("pm-price-product_base:5")
+    await input.fill("95")
+    await input.press("Enter")
+    await expect(page.getByTestId("pm-draft-chip").first()).toBeVisible()
+    await expect(page.getByTestId("pm-draft-indicator")).toContainText("1")
+    // Nothing is published: the Lab Default value is still 90.00 on the server, the draft holds 95.00.
+    const state = await mockState(page)
+    expect(state.lab["product_base:5"]).toBe("90.00")
+    expect(state.draft.entries[0]).toMatchObject({ field_key: "product_base:5", scope_type: "lab", scope_id: 0, op: "set", value: "95.00" })
+
+    // Section switch and back.
+    await page.getByTestId("pm-section-addons").click()
+    await expect(page.getByTestId("pm-price-addon_catalog:13")).toBeVisible()
+    await page.getByTestId("pm-section-products").click()
+    await expect(page.getByTestId("pm-price-product_base:5")).toHaveValue("95.00")
+    // Filter change.
+    await page.getByTestId("pm-search").fill("bridge")
+    await expect(page.getByTestId("pm-price-product_base:5")).toHaveValue("95.00")
+    // Reload: the draft comes back from the server.
+    await page.reload()
+    await expect(page.getByTestId("pm-price-product_base:5")).toHaveValue("95.00")
+    await expect(page.getByTestId("pm-draft-indicator")).toContainText("1")
+    // Undo drops the draft entry.
+    await page.getByTestId("pm-price-product_base:5-undo").click()
+    await expect(page.getByTestId("pm-price-product_base:5")).toHaveValue("90.00")
+    await expect(page.getByTestId("pm-draft-indicator")).toContainText("No draft changes")
+  })
+
+  test("explicit zero is saved as 0.00, a blank Lab Default is refused, bad input is refused", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+
+    const input = page.getByTestId("pm-price-product_base:6")
+    await input.fill("0")
+    await input.press("Enter")
+    await expect(input).toHaveValue("0.00")
+    await expect(page.getByTestId("pm-price-product_base:6-zero")).toBeVisible()
+    let draft = (await mockState(page)).draft.entries.find((e: any) => e.field_key === "product_base:6")
+    expect(draft.value).toBe("0.00")
+
+    await input.fill("")
+    await input.press("Enter")
+    await expect(page.getByTestId("pm-price-product_base:6-error")).toContainText("cannot be blank")
+    await input.fill("abc")
+    await input.press("Enter")
+    await expect(page.getByTestId("pm-price-product_base:6-error")).toContainText("Enter a price")
+    await input.fill("-3")
+    await input.press("Enter")
+    await expect(page.getByTestId("pm-price-product_base:6-error")).toContainText("zero or more")
+    draft = (await mockState(page)).draft.entries.find((e: any) => e.field_key === "product_base:6")
+    expect(draft.value).toBe("0.00")
+  })
+
+  test("bulk adjust previews before/after and adds to the draft", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+
+    await page.getByTestId("pm-select-5").click()
+    await page.getByTestId("pm-select-6").click()
+    await page.getByTestId("pm-bulk-open").click()
+    await expect(page.getByTestId("pm-bulk-modal")).toBeVisible()
+    await page.getByTestId("pm-bulk-value").fill("10")
+    await page.getByTestId("pm-bulk-preview").click()
+    await expect(page.getByTestId("pm-bulk-field-product_base:5")).toContainText("$90.00")
+    await expect(page.getByTestId("pm-bulk-field-product_base:5")).toContainText("$99.00")
+    // Preview wrote nothing.
+    expect((await mockState(page)).draft).toBeNull()
+    // Maximize and restore work.
+    await page.getByTestId("pm-bulk-modal-maximize").click()
+    await expect
+      .poll(async () => (await page.getByTestId("pm-bulk-modal").boundingBox())!.width)
+      .toBeGreaterThan(1280 * 0.9)
+    await page.getByTestId("pm-bulk-modal-maximize").click()
+    await page.getByTestId("pm-bulk-apply").click()
+    await expect(page.getByTestId("pm-bulk-modal")).toHaveCount(0)
+    await expect(page.getByTestId("pm-price-product_base:5")).toHaveValue("99.00")
+    const requests = await mockRequests(page)
+    const calls = requests.filter((r) => r.path === "/draft/bulk-adjust")
+    expect(calls.map((c) => c.body.preview)).toEqual([true, false])
+  })
+
+  test("invoice view toggle is display only and hides stage-only prices", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+
+    await page.getByTestId("pm-show-detail-2").click()
+    await expect(page.getByTestId("pm-detail-tab-2-stages")).toBeVisible()
+    const before = (await mockRequests(page)).filter((r) => r.method !== "GET").length
+    await page.getByTestId("pm-invoice-mode-product").click()
+    await expect(page.getByTestId("pm-section-stages")).toHaveCount(0)
+    await expect(page.getByTestId("pm-detail-tab-2-stages")).toHaveCount(0)
+    await page.getByTestId("pm-invoice-mode-stage").click()
+    await expect(page.getByTestId("pm-section-stages")).toBeVisible()
+    // No write call, so it is not a billing setting.
+    expect((await mockRequests(page)).filter((r) => r.method !== "GET").length).toBe(before)
+  })
+
+  test("text is at least 16px", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+    await page.getByTestId("pm-show-detail-2").click()
+    expect(await textSmallerThan(page, '[data-testid="pricing-manager-page"]')).toEqual([])
+  })
+
+  test("view-only permission is read-only; no permission is hidden", async ({ page }) => {
+    await resetMock(page, { access: "view" })
+    await signInLabAdmin(page, "view")
+    await openPricingManager(page)
+    await expect(page.getByTestId("pm-view-only")).toBeVisible()
+    await expect(page.getByTestId("pm-price-product_base:5-readonly")).toBeVisible()
+    await expect(page.getByTestId("pm-price-product_base:5")).toHaveCount(0)
+    await expect(page.getByTestId("pm-bulk-open")).toHaveCount(0)
+    await expect(page.getByTestId("pm-select-5")).toHaveCount(0)
+  })
+
+  test("no view permission shows access denied", async ({ page }) => {
+    await resetMock(page, { access: "none" })
+    await signInLabAdmin(page, "none")
+    await page.goto("/lab-tools/pricing-manager")
+    await expect(page.getByTestId("pm-access-denied")).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByTestId("pm-table")).toHaveCount(0)
+  })
+
+  test("disabled and error states", async ({ page }) => {
+    await resetMock(page, { sections: "disabled" })
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+    await expect(page.getByTestId("pm-disabled")).toBeVisible()
+    await resetMock(page, { sections: "error" })
+    await page.reload()
+    await expect(page.getByTestId("pm-error")).toBeVisible({ timeout: 20_000 })
+  })
+})
+
+for (const [name, width, height] of [
+  ["tablet", 768, 1024],
+  ["laptop", 1280, 800],
+] as const) {
+  test.describe(`Pricing Manager FE-1 layout @ ${name}`, () => {
+    test.use({ viewport: { width, height } })
+
+    test(`no page overflow, keyboard search, collapsible nav @${name}`, async ({ page }) => {
+      await resetMock(page)
+      await signInLabAdmin(page)
+      await openPricingManager(page)
+      await expectNoHorizontalOverflow(page)
+      // Keyboard: focus the search box, type, the list narrows.
+      await page.getByTestId("pm-search").focus()
+      await page.keyboard.type("hawley")
+      await expect(page.getByTestId("pm-row-7")).toBeVisible()
+      await expect(page.getByTestId("pm-row-5")).toHaveCount(0)
+      // Icon-only sidebar with tooltips.
+      await page.getByTestId("pm-nav-toggle").click()
+      await expect(page.getByTestId("pm-section-nav")).toHaveCSS("width", "64px")
+      await page.getByTestId("pm-section-addons").hover()
+      await expect(page.getByRole("tooltip").first()).toContainText("Add-ons")
+      await page.screenshot({ path: `e2e/reports/rxn-162-fe1-${name}.png`, fullPage: false })
+      await expectNoHorizontalOverflow(page)
+    })
+  })
+}

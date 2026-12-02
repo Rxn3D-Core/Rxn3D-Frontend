@@ -1,0 +1,179 @@
+/**
+ * Lab Pricing Manager types (RXN-162). Contract: Rxn3D-Brain/Handoffs/RXN-162.md section E,
+ * `/api/v1/library/pricing-manager/...`, newer envelope `{ success, message, data, pagination? }`.
+ *
+ * Money is a string with two decimals ("10.00"); blank is `null`, never 0. An explicit "0.00" is a real price.
+ */
+
+export type PmSectionId =
+  | "products"
+  | "addons"
+  | "stages"
+  | "repeat_stages"
+  | "materials"
+  | "abutments"
+  | "implants"
+  | "advanced_fields"
+
+export type PmScopeType = "lab" | "group" | "office"
+
+/** The scope being edited. `id` is null for Lab Default. */
+export interface PmScope {
+  type: PmScopeType
+  id: number | null
+}
+
+/** "10.00" or null (blank = inherit). */
+export type PmMoney = string | null
+
+export type PmFieldLayer = "office" | "group" | "lab_default"
+
+export interface PmFieldSource {
+  layer: PmFieldLayer
+  group_name?: string | null
+}
+
+export type PmFieldKind = "price" | "repeat" | "required"
+
+export type PmRepeatMode = "none" | "percent" | "fixed" | "full"
+
+export type PmDraftOp = "set" | "clear" | "join" | "leave"
+
+/** The server draft entry that sits on top of a field (so edits survive section/filter/scope switches). */
+export interface PmDraftOverlay {
+  op: PmDraftOp
+  value: PmMoney
+  mode?: PmRepeatMode | null
+  flag?: boolean | null
+}
+
+export interface PmField {
+  /** Stable key such as `addon_price:12:7` (design doc B3). */
+  field_key: string
+  label: string
+  /** Detail tab id such as `grades`, `stages`, `addons` (rendered through i18n, humanized as a fallback). */
+  tab: string | null
+  applicable: boolean
+  /** Why a field is not editable (inactive pricing mode, add-on off, ...). */
+  inactive_reason: string | null
+  /** Contract assumption: absent means "price". `repeat` carries `mode`; `required` carries `flag`. */
+  kind?: PmFieldKind
+  value: PmMoney
+  mode?: PmRepeatMode | null
+  flag?: boolean | null
+  /** Omitted at Lab Default scope (no Source column there). */
+  source?: PmFieldSource | null
+  /** True when this scope has its own explicit value (Clear Override is offered). */
+  own_override: boolean
+  lab_default_value: PmMoney
+  draft: PmDraftOverlay | null
+  /** Display only: "Per stage/slip", "Per case", "Per tooth", ... Owned by Product Management. */
+  charge_unit: string | null
+  readonly: boolean
+}
+
+export interface PmRecord {
+  id: number
+  name: string
+  code: string | null
+  category: string | null
+  subcategory?: string | null
+  status?: string | null
+  /** Path of the record's Product Management editor (the eye action). */
+  pm_link: string | null
+}
+
+export interface PmRow {
+  record: PmRecord
+  fields: PmField[]
+}
+
+export interface PmPagination {
+  total: number
+  per_page: number
+  current_page: number
+  last_page: number
+  from: number | null
+  to: number | null
+}
+
+export interface PmEnvelope<T> {
+  success: boolean
+  message?: string
+  data: T
+  pagination?: PmPagination
+}
+
+export interface PmSectionMeta {
+  categories?: string[]
+  subcategories?: string[]
+  statuses?: string[]
+}
+
+/** Contract assumption: `meta` carries filter options because a paginated page cannot derive them. */
+export interface PmSectionResponse extends PmEnvelope<PmRow[]> {
+  meta?: PmSectionMeta
+}
+
+export interface PmSectionQuery {
+  scope: PmScope
+  search?: string
+  category?: string
+  subcategory?: string
+  status?: string
+  /** `name`, `-name`, `category`, `price`, ... */
+  sort?: string
+  page?: number
+  per_page?: number
+}
+
+export type PmDraftKind = "price" | "repeat" | "required" | "membership"
+
+/** One entry sent to `PUT /draft/entries`. `scope_id` is 0 for Lab Default (design doc A2.8). */
+export interface PmDraftEntryInput {
+  kind: PmDraftKind
+  scope_type: PmScopeType
+  scope_id: number
+  field_key: string
+  op: PmDraftOp
+  value?: PmMoney
+  mode?: PmRepeatMode | null
+  flag?: boolean | null
+  payload?: Record<string, unknown> | null
+}
+
+/** Identifies one draft entry for removal (undo). */
+export interface PmDraftEntryKey {
+  scope_type: PmScopeType
+  scope_id: number
+  field_key: string
+}
+
+export interface PmDraftSummary {
+  id: number
+  version: number
+  entries_count: number
+  scopes: Array<{ scope_type: PmScopeType; scope_id: number; scope_name: string; entries_count: number }>
+  updated_by: string | null
+  updated_at: string | null
+}
+
+export interface PmSaveEntriesResult {
+  version: number
+  /** Entries whose base value changed since they were edited. */
+  stale: PmDraftEntryKey[]
+}
+
+export type PmBulkAdjustType = "percent" | "amount" | "set"
+
+export interface PmBulkAdjustRequest {
+  preview: boolean
+  scope: PmScope
+  selection: { record_ids: number[]; components: string[] }
+  adjust: { type: PmBulkAdjustType; value: string; rounding: "half_up" }
+}
+
+export interface PmBulkAdjustResult {
+  fields: Array<{ field_key: string; label?: string; record_name?: string; before: PmMoney; after: PmMoney }>
+  skipped: Array<{ field_key: string; label?: string; reason: string }>
+}

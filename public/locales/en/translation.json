@@ -1283,5 +1283,176 @@
         "show_jaw_photo": "Jaw photo shown"
       }
     }
+  },
+  "pricingManager": {
+    "loading": "Loading...",
+    "accessDenied": {
+      "title": "Access denied",
+      "body": "You need Product Management access to use the Pricing Manager."
+    },
+    "title": "Pricing Manager",
+    "subtitle": "Edit prices in one place. Product Management still owns which fields, stages and add-ons exist.",
+    "viewOnly": "View only",
+    "draft": {
+      "count": "Unpublished draft changes: {{count}}",
+      "none": "No draft changes",
+      "staleTitle": "Some draft changes are out of date",
+      "staleBody": "Another admin changed the price after you started this edit. Review it before you publish.",
+      "conflict": "The draft was changed by someone else",
+      "saveFailed": "Could not save the draft change"
+    },
+    "filters": {
+      "search": "Search",
+      "searchPlaceholder": "Search by name or code",
+      "category": "Category",
+      "allCategories": "All categories",
+      "perPage": "Rows per page",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
+      "clear": "Clear filters"
+    },
+    "bulk": {
+      "open": "Bulk Adjust",
+      "previewFailed": "Could not preview the adjustment.",
+      "added": "Adjustment added to the draft",
+      "addedBody": "Nothing is published until you apply the changes.",
+      "applyFailed": "Could not add the adjustment.",
+      "title": "Bulk Adjust",
+      "description": "Adjust {{count}} selected records in {{scope}}. Blank, inactive and non-applicable fields are skipped.",
+      "preview": "Preview",
+      "addToDraft": "Add to draft",
+      "components": "Price components",
+      "how": "Adjustment",
+      "percent": "Change by percent",
+      "amount": "Add or subtract an amount",
+      "set": "Set to an amount",
+      "valuePercent": "Percent (for example 5 or -10)",
+      "valueAmount": "Amount (for example 2.50)",
+      "rounding": "Results are rounded half up to two decimals.",
+      "resultTitle": "{{count}} fields will change",
+      "field": "Field",
+      "before": "Before",
+      "after": "After",
+      "skipped": "{{count}} fields were skipped (blank, inactive or not applicable)."
+    },
+    "loadingSection": "Loading prices...",
+    "disabled": "The Pricing Manager is not turned on for your lab yet.",
+    "error": "Could not load prices.",
+    "retry": "Try again",
+    "emptySearch": "No records match \"{{search}}\".",
+    "empty": "No records in this section have prices to edit.",
+    "pagination": {
+      "range": "Showing {{from}}-{{to}} of {{total}}",
+      "previous": "Previous",
+      "page": "Page {{page}} of {{last}}",
+      "next": "Next"
+    },
+    "scope": {
+      "labDefault": "Lab Default",
+      "group": "Group",
+      "office": "Individual Connection",
+      "connections": "Individual Connections",
+      "groups": "Groups",
+      "label": "Pricing scope",
+      "comingNext": "Not available yet"
+    },
+    "common": {
+      "cancel": "Cancel"
+    },
+    "price": {
+      "notSet": "Not set",
+      "errorInvalid": "Enter a price such as 12.50.",
+      "errorNegative": "Enter a price of zero or more.",
+      "errorTooLarge": "That price is too large.",
+      "errorLabBlank": "Lab Default prices cannot be blank. Enter a price (0.00 for free).",
+      "explicitZero": "Explicit $0.00",
+      "blankPlaceholder": "Blank",
+      "inputLabel": "{{label}} price",
+      "notSetInherits": "Not set (inherits)",
+      "pendingClear": "Override will be cleared",
+      "undoDraft": "Undo",
+      "clearOverride": "Clear Override",
+      "draft": "Draft"
+    },
+    "table": {
+      "selectAll": "Select all rows on this page",
+      "record": "Name",
+      "category": "Category",
+      "effectivePrice": "Effective price",
+      "source": "Source",
+      "actions": "Details and Product Management link",
+      "selectRow": "Select {{name}}",
+      "hideDetail": "Hide pricing detail",
+      "showDetail": "Show pricing detail",
+      "draftCount": "Draft changes: {{count}}",
+      "noPrices": "No prices apply",
+      "openInPm": "Open {{name}} in Product Management",
+      "openInPmShort": "Open in Product Management",
+      "collapse": "Collapse {{name}}",
+      "expand": "Expand {{name}}",
+      "summaryNone": "{{count}} prices, none set",
+      "summaryFrom": "{{count}} prices · from {{min}}"
+    },
+    "source": {
+      "mixed": "Mixed",
+      "office": "Office override",
+      "groupNamed": "Group: {{name}}",
+      "group": "Group",
+      "labDefault": "Lab Default"
+    },
+    "modal": {
+      "restore": "Restore",
+      "maximize": "Maximize",
+      "close": "Close"
+    },
+    "entry": {
+      "text": "Edit the prices of these records for your lab, offices and groups.",
+      "edit": "Open {{section}} prices in Pricing Manager",
+      "view": "View {{section}} prices in Pricing Manager"
+    },
+    "nav": {
+      "label": "Pricing sections",
+      "expand": "Expand sections",
+      "collapse": "Collapse sections"
+    },
+    "invoiceMode": {
+      "stage": "Charge by stage",
+      "product": "Charge by product",
+      "title": "Invoice view",
+      "note": "Display only. This switch changes which prices you see on this page. It does not change how your lab is billed."
+    },
+    "detail": {
+      "tabs": "Pricing detail tabs",
+      "component": "Pricing component",
+      "price": "Price",
+      "status": "Status",
+      "readonly": "Read-only",
+      "current": "Current",
+      "inactive": "Not applicable"
+    },
+    "sections": {
+      "products": "Products",
+      "addons": "Add-ons",
+      "stages": "Stages",
+      "repeat_stages": "Repeat Stages",
+      "materials": "Materials",
+      "abutments": "Abutments",
+      "implants": "Implant Library",
+      "advanced_fields": "Advanced Fields"
+    },
+    "tabs": {
+      "details": "Details",
+      "product_details": "Product details",
+      "grades": "Grades",
+      "stages": "Stages",
+      "addons": "Add-ons",
+      "materials": "Materials",
+      "advanced_fields": "Advanced fields",
+      "platform": "Platform pricing",
+      "abutment_addons": "Abutment add-ons",
+      "implant_fixed": "Once per implant",
+      "implant_platform": "Per platform",
+      "implant_size": "Per size option"
+    }
   }
 }
