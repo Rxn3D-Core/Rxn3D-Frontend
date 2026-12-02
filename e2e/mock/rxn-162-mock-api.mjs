@@ -43,8 +43,13 @@ function reset() {
     ],
     nextLogId: 3,
   }
+  state.repeat = { lab: {}, group: {}, office: {} }
   for (const list of Object.values(seed.sections)) {
-    for (const rec of list) for (const f of rec.fields) if (f.kind !== "required") state.lab[f.key] = f.value ?? null
+    for (const rec of list)
+      for (const f of rec.fields) {
+        if (f.kind === "repeat") state.repeat.lab[f.key] = { mode: f.mode ?? "none", value: f.value ?? null }
+        else if (f.kind !== "required") state.lab[f.key] = f.value ?? null
+      }
   }
   scenario = { access: "edit", sections: "ok" }
   requests = []
@@ -87,9 +92,30 @@ function resolve(scopeType, scopeId, key) {
   return { value: lab, own: false, source: { layer: "lab_default" } }
 }
 
+// Repeat-stage rules: office > group > Lab Default, same as prices.
+function resolveRepeat(scopeType, scopeId, key) {
+  const lab = state.repeat.lab[key] ?? { mode: "none", value: null }
+  if (scopeType === "lab") return { rule: lab, own: true, source: null }
+  if (scopeType === "group") {
+    const r = state.repeat.group[scopeId]?.[key]
+    return r ? { rule: r, own: true, source: { layer: "group", group_name: findGroup(scopeId)?.name } } : { rule: lab, own: false, source: { layer: "lab_default" } }
+  }
+  const own = state.repeat.office[scopeId]?.[key]
+  if (own) return { rule: own, own: true, source: { layer: "office" } }
+  const g = findGroup(findOffice(scopeId)?.group_id)
+  const gr = g ? state.repeat.group[g.id]?.[key] : null
+  return gr ? { rule: gr, own: false, source: { layer: "group", group_name: g.name } } : { rule: lab, own: false, source: { layer: "lab_default" } }
+}
+
 function draftOverlay(scopeType, scopeId, key) {
   const e = state.draft?.entries.get(entryKey(scopeType, scopeId, key))
   if (!e) return null
+  if (key.startsWith("repeat:")) {
+    if (e.op === "set") return { op: "set", value: money(e.value), mode: e.mode ?? "none", flag: null }
+    // A clear carries the rule the scope inherits afterwards.
+    const inh = scopeType === "office" ? (findGroup(findOffice(scopeId)?.group_id) && state.repeat.group[findOffice(scopeId).group_id]?.[key]) || state.repeat.lab[key] : state.repeat.lab[key]
+    return { op: "clear", value: money(inh?.value), mode: inh?.mode ?? "none", flag: null }
+  }
   // For a clear, value is what the scope inherits afterwards (group value, else Lab Default).
   const inherited = () => {
     if (scopeType === "office") {
@@ -119,8 +145,8 @@ function buildField(def, scopeType, scopeId) {
     return { ...base, value: null, flag, source: null, own_override: false, lab_default_value: null, draft: draftOverlay(scopeType, scopeIdWire, def.key) }
   }
   if (kind === "repeat") {
-    const r = state.repeat?.[def.key] ?? { mode: def.mode ?? "none", value: def.value ?? null }
-    return { ...base, value: money(r.value), mode: r.mode, source: scopeType === "lab" ? null : { layer: "lab_default" }, own_override: scopeType === "lab", lab_default_value: money(r.value), draft: draftOverlay(scopeType, scopeIdWire, def.key) }
+    const r = resolveRepeat(scopeType, scopeId, def.key)
+    return { ...base, value: money(r.rule.value), mode: r.rule.mode, source: scopeType === "lab" ? null : r.source, own_override: r.own, lab_default_value: money(state.repeat.lab[def.key]?.value), draft: draftOverlay(scopeType, scopeIdWire, def.key) }
   }
   const r = resolve(scopeType, scopeId, def.key)
   return {
@@ -324,9 +350,10 @@ function reviewData() {
       base.new_flag = !!e.flag
       base.affected_offices = 1
     } else if (base.kind === "repeat") {
-      const r = state.repeat?.[e.field_key] ?? { mode: def?.mode ?? "none", value: def?.value ?? null }
+      const r = resolveRepeat(e.scope_type, e.scope_type === "lab" ? 0 : e.scope_id, e.field_key).rule
       base.old = money(r.value); base.old_mode = r.mode
-      base.new = e.op === "set" ? money(e.value) : null; base.new_mode = e.mode ?? null
+      base.new = e.op === "set" ? money(e.value) : null; base.new_mode = e.op === "set" ? (e.mode ?? "none") : null
+      base.affected_offices = e.scope_type === "office" ? 1 : e.scope_type === "group" ? state.offices.filter((o) => o.group_id === e.scope_id).length : state.offices.length
     } else {
       base.old = money(resolve(e.scope_type, sid, e.field_key).value)
       base.new = e.op === "set" ? money(e.value) : money(resolve("lab", 0, e.field_key).value)
@@ -429,7 +456,9 @@ function applyEntry(e, batch) {
     return { applied: 1, skipped: 0 }
   }
   if (kind === "repeat") {
-    ;(state.repeat ??= {})[e.field_key] = { mode: e.mode ?? "none", value: e.value ?? null }
+    const bucket = e.scope_type === "lab" ? state.repeat.lab : ((state.repeat[e.scope_type][e.scope_id] ??= {}))
+    if (e.op === "set") bucket[e.field_key] = { mode: e.mode ?? "none", value: money(e.value) }
+    else if (e.scope_type !== "lab") delete bucket[e.field_key]
     return { applied: 1, skipped: 0 }
   }
   if (e.scope_type === "lab") {
@@ -567,10 +596,34 @@ function routeFe3({ res, url, sub, body, m }) {
   return false
 }
 
+// ---------- invoice surfaces (FE-4): read only price-lock fields on the existing billing screens ----------
+const rxn90 = (name) => JSON.parse(fs.readFileSync(path.join(here, "../fixtures/rxn-90", `${name}.json`), "utf8"))
+const LOCK = { price_locked: true, priced_at: "2026-11-18T12:00:00Z", price_lock_state: "locked" }
+function invoiceRoutes(p, m, res) {
+  if (m === "GET" && p === "/slip-settings/invoicing") { send(res, 200, rxn90("invoicing-settings.product")); return true }
+  if (m === "GET" && p === "/billing/product-invoices") {
+    const list = rxn90("product-invoices.list")
+    // 41 is locked, 42 is an older invoice without a lock, 40 is a frozen one.
+    list.data.data = list.data.data.map((i) => (i.id === 41 ? { ...i, ...LOCK } : i.id === 40 ? { ...i, price_locked: true, price_lock_state: "frozen" } : i))
+    send(res, 200, list)
+    return true
+  }
+  const one = /^\/billing\/product-invoices\/(\d+)$/.exec(p)
+  if (m === "GET" && one) {
+    const d = rxn90("product-invoice.completed")
+    d.data.id = Number(one[1])
+    if (one[1] === "41") Object.assign(d.data, LOCK)
+    send(res, 200, d)
+    return true
+  }
+  if (m === "POST" && /^\/billing\/product-invoices\/\d+\/regenerate$/.test(p)) { requests.push({ method: m, path: p }); send(res, 200, { success: true, message: "regenerated", data: rxn90("product-invoice.completed").data }); return true }
+  return false
+}
+
 // ---------- routing ----------
 const PERMS = {
-  edit: ["access_product_management", "view_product", "update_product", "view_users"],
-  view: ["access_product_management", "view_product", "view_users"],
+  edit: ["access_product_management", "view_product", "update_product", "view_users", "view_billing", "manage_billing"],
+  view: ["access_product_management", "view_product", "view_users", "view_billing"],
   none: ["view_users"],
 }
 
@@ -605,6 +658,10 @@ http
       }
       if (p === "/__mock/state") return send(res, 200, { ...state, draft: state.draft ? { ...state.draft, entries: [...state.draft.entries.values()] } : null })
 
+      if (m === "GET" && p === "/entitlements") {
+        return send(res, 200, { success: true, data: { features: ["billing.charge_management", "billing.statements"].map((key) => ({ key, value: true })) } })
+      }
+      if (invoiceRoutes(p, m, res)) return
       if (m === "POST" && p === "/set-customer-id") return ok(res, { customer_id: body?.customer_id })
       if (m === "GET" && p === "/users/permissions") {
         const permissions = PERMS[scenario.access] ?? PERMS.edit

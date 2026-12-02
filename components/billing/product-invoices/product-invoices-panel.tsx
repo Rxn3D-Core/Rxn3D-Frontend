@@ -11,6 +11,7 @@ import {
   Eye,
   FileText,
   Loader2,
+  Lock,
   Pencil,
   RotateCcw,
   Search,
@@ -156,7 +157,10 @@ export function ProductInvoicesPanel({ scope }: Props) {
     })
 
   const handleRegenerate = (row: ProductChargeRow) => {
-    if (!window.confirm(t("productInvoicing.detail.regenerateConfirmBody"))) return
+    const confirmText = row.priceLocked
+      ? t("priceLock.regenerateBody", "The lines are rebuilt from the slip. The prices locked on this invoice stay as they are: price changes made since do not apply. The invoice number stays the same.")
+      : t("productInvoicing.detail.regenerateConfirmBody")
+    if (!window.confirm(confirmText)) return
     void run(row, "regenerate", async () => {
       try {
         await regenerate(row.invoiceId).unwrap()
@@ -261,12 +265,23 @@ export function ProductInvoicesPanel({ scope }: Props) {
             {icon("check", Check)}
           </Button>
         )}
+        {row.priceLocked && (
+          <span
+            className="inline-flex h-7 w-7 items-center justify-center text-[#0B4A82]"
+            title={t("priceLock.rowTitle", "Price locked. Price changes made later do not change this invoice.")}
+            role="img"
+            aria-label={t("priceLock.label", "Price locked")}
+            data-testid={`product-invoices-row-${row.invoiceId}-price-lock`}
+          >
+            <Lock className="h-3.5 w-3.5" />
+          </span>
+        )}
         {isLab && (
           <Button
             variant="ghost" size="icon" type="button"
             className="h-7 w-7 text-amber-700 hover:text-amber-900 disabled:opacity-50"
             disabled={!editable || !!busy}
-            title={t("productInvoicing.detail.regenerate")}
+            title={row.priceLocked ? t("priceLock.regenerateTitle", "Regenerate (keeps the locked prices)") : t("productInvoicing.detail.regenerate")}
             aria-label={t("productInvoicing.detail.regenerate")}
             onClick={() => handleRegenerate(row)}
             data-testid={`product-invoices-row-${row.invoiceId}-regenerate`}
