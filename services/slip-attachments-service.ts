@@ -143,6 +143,7 @@ export const SLIP_ATTACHMENT_ALLOWED_EXTENSIONS = [
   "docx",
   "xls",
   "xlsx",
+  "dcm", // DICOM (CBCT)
   // Match backend UploadAttachmentRequest EXTRA_EXTENSIONS video allowlist.
   "mp4",
   "mov",
