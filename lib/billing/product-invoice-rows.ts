@@ -18,6 +18,7 @@ import {
   mapInvoiceStatusToLabel,
   mapProductType,
 } from "@/lib/billing/charge-row-format"
+import { readPriceLock } from "@/lib/pricing-manager/price-lock"
 import { zonedNow } from "@/lib/timezone/index"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 
@@ -49,6 +50,9 @@ export type ProductChargeRow = {
   status: string
   rawStatus: string
   onStatement: boolean
+  /** RXN-162: the invoice keeps its price (read only). */
+  priceLocked: boolean
+  pricedAt: string | null
 }
 
 const present = (v: unknown): boolean => v !== undefined && v !== null && v !== ""
@@ -160,6 +164,8 @@ export function productInvoiceToRows(item: ProductInvoiceListItem): ProductCharg
     status,
     rawStatus: String(item.status ?? ""),
     onStatement: !!item.on_statement,
+    priceLocked: readPriceLock(item).locked,
+    pricedAt: item.priced_at ?? null,
   }
 
   return products.map((p, idx) => {
