@@ -39,7 +39,7 @@ export function BatchCard({ batch, timeZone, canEdit }: BatchCardProps) {
   const Icon = busy ? Loader2 : status === "applied" ? CheckCircle2 : status === "scheduled" ? Clock : TriangleAlert
 
   return (
-    <div data-testid={`pm-batch-${batch.id}`} data-status={status} className="flex flex-col gap-3 rounded-lg border-[1.5px] border-[#E0E0E0] bg-white p-4">
+    <div data-testid={`pm-batch-${batch.id}`} data-status={status} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
       <div className="flex flex-wrap items-center gap-3">
         <Icon className={`h-6 w-6 ${busy ? "animate-spin text-[#1162A8]" : status === "applied" ? "text-[#119933]" : status === "scheduled" ? "text-[#1162A8]" : "text-[#B36B00]"}`} aria-hidden="true" />
         <p className="text-base font-semibold text-gray-900" data-testid={`pm-batch-${batch.id}-status`}>
@@ -81,7 +81,7 @@ export function BatchCard({ batch, timeZone, canEdit }: BatchCardProps) {
 
       {canEdit && (status === "partial" || status === "failed") ? (
         <div>
-          <Button type="button" variant="outline" className="h-11 text-base" disabled={actions.retry.isPending} onClick={() => actions.retry.mutate(batch.id, { onError: fail })} data-testid={`pm-batch-${batch.id}-retry`}>
+          <Button type="button" variant="outline" className="h-9 text-base" disabled={actions.retry.isPending} onClick={() => actions.retry.mutate(batch.id, { onError: fail })} data-testid={`pm-batch-${batch.id}-retry`}>
             {t("pricingManager.batch.retry", "Retry the failed offices")}
           </Button>
         </div>
@@ -95,7 +95,7 @@ export function BatchCard({ batch, timeZone, canEdit }: BatchCardProps) {
               <div className="flex gap-2">
                 <Button
                   type="button"
-                  className="h-11 text-base"
+                  className="h-9 text-base"
                   disabled={!check.ok || actions.reschedule.isPending}
                   data-testid={`pm-batch-${batch.id}-resched-save`}
                   onClick={() =>
@@ -108,7 +108,7 @@ export function BatchCard({ batch, timeZone, canEdit }: BatchCardProps) {
                 >
                   {t("pricingManager.batch.saveTime", "Save new time")}
                 </Button>
-                <Button type="button" variant="secondary" className="h-11 text-base" onClick={() => setRescheduling(false)}>
+                <Button type="button" variant="secondary" className="h-9 text-base" onClick={() => setRescheduling(false)}>
                   {t("pricingManager.common.cancel", "Cancel")}
                 </Button>
               </div>
@@ -118,19 +118,19 @@ export function BatchCard({ batch, timeZone, canEdit }: BatchCardProps) {
               <span className="text-base text-gray-800">
                 {t("pricingManager.batch.cancelAsk", "Cancel this publication? Its changes go back into your draft.")}
               </span>
-              <Button type="button" variant="destructive" className="h-11 text-base" disabled={actions.cancel.isPending} data-testid={`pm-batch-${batch.id}-cancel-yes`} onClick={() => actions.cancel.mutate(batch.id, { onSuccess: () => setConfirmCancel(false), onError: fail })}>
+              <Button type="button" variant="destructive" className="h-9 text-base" disabled={actions.cancel.isPending} data-testid={`pm-batch-${batch.id}-cancel-yes`} onClick={() => actions.cancel.mutate(batch.id, { onSuccess: () => setConfirmCancel(false), onError: fail })}>
                 {t("pricingManager.batch.cancelYes", "Cancel publication")}
               </Button>
-              <Button type="button" variant="secondary" className="h-11 text-base" onClick={() => setConfirmCancel(false)}>
+              <Button type="button" variant="secondary" className="h-9 text-base" onClick={() => setConfirmCancel(false)}>
                 {t("pricingManager.batch.keep", "Keep it")}
               </Button>
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" className="h-11 text-base" onClick={() => setRescheduling(true)} data-testid={`pm-batch-${batch.id}-resched`}>
+              <Button type="button" variant="outline" className="h-9 text-base" onClick={() => setRescheduling(true)} data-testid={`pm-batch-${batch.id}-resched`}>
                 {t("pricingManager.batch.reschedule", "Change the time")}
               </Button>
-              <Button type="button" variant="secondary" className="h-11 text-base" onClick={() => setConfirmCancel(true)} data-testid={`pm-batch-${batch.id}-cancel`}>
+              <Button type="button" variant="secondary" className="h-9 text-base" onClick={() => setConfirmCancel(true)} data-testid={`pm-batch-${batch.id}-cancel`}>
                 {t("pricingManager.batch.cancel", "Cancel publication")}
               </Button>
             </div>

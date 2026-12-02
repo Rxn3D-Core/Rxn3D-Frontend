@@ -43,9 +43,9 @@ test.describe("Pricing Manager FE-3 @ laptop", () => {
     // Section, scope and filter switches keep it.
     await page.getByTestId("pm-section-addons").click()
     await expect(page.getByTestId("pm-apply-changes")).toBeVisible()
-    await page.getByTestId("pm-scope-group").click()
+    await page.goto("/lab-tools/pricing-manager?scope=group")
     await expect(page.getByTestId("pm-apply-changes")).toBeVisible()
-    await page.getByTestId("pm-scope-lab").click()
+    await page.goto("/lab-tools/pricing-manager")
     await page.getByTestId("pm-search").fill("zzz")
     await expect(page.getByTestId("pm-apply-count")).toHaveText("1")
     await page.reload()

@@ -115,8 +115,8 @@ function RepeatRuleCell({
           else apply(next, "")
         }}
         className={cn(
-          "h-11 w-full min-w-[200px] rounded-lg border-[1.5px] bg-white px-3 text-base text-gray-900 focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]",
-          view.drafted ? "border-[#FF9900] bg-[#FFF8EC]" : "border-[#E0E0E0]",
+          "h-9 w-full min-w-[200px] rounded-lg border bg-white px-3 text-base text-gray-900 focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]",
+          view.drafted ? "border-[#FF9900] bg-[#FFF8EC]" : "border-gray-200",
         )}
       >
         {options.map(([id, text2]) => (
@@ -140,7 +140,7 @@ function RepeatRuleCell({
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur()
             }}
-            className="h-11 w-36 rounded-lg border-[1.5px] border-[#E0E0E0] px-3 text-right text-base tabular-nums focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
+            className="h-9 w-36 rounded-lg border border-gray-200 px-3 text-right text-base tabular-nums focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
           />
         </label>
       ) : null}
@@ -196,11 +196,11 @@ export function RepeatStagesTable({ rows, scope, canEdit, isFetching, draftVersi
           "These rules are saved for later. They do not change how invoices are calculated yet.",
         )}
       </p>
-      <div className="rounded-lg border-[1.5px] border-[#E0E0E0] bg-white" aria-busy={isFetching}>
+      <div className="rounded-lg border border-gray-200 bg-white" aria-busy={isFetching}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-base" data-testid="pm-repeat-table">
             <thead>
-              <tr className="border-b border-[#E0E0E0] bg-gray-50 text-left text-gray-700">
+              <tr className="border-b border-gray-200 bg-[#F2F2F2] text-left text-gray-700">
                 <th className="px-4 py-3 font-semibold">{t("pricingManager.repeat.stage", "Stage")}</th>
                 <th className="px-4 py-3 font-semibold">{t(SLOT_KEY.first, "First repeat (2nd occurrence)")}</th>
                 <th className="px-4 py-3 font-semibold">{t(SLOT_KEY.later, "Later repeats (3rd onward)")}</th>
@@ -213,9 +213,9 @@ export function RepeatStagesTable({ rows, scope, canEdit, isFetching, draftVersi
                 const first = slotOf(row, "first")
                 const later = slotOf(row, "later")
                 const labels = new Set([first, later].filter((f): f is PmField => !!f).map((f) => sourceLabel(f.source)))
-                const href = pmLinkHref(row.record.pm_link, "repeat_stages")
+                const href = pmLinkHref(row.record.pm_link, "repeat_stages", row.record.name)
                 return (
-                  <tr key={row.record.id} data-testid={`pm-repeat-row-${row.record.id}`} className="border-b border-[#EEEEEE] align-top hover:bg-[#eaf4fd] last:border-0">
+                  <tr key={row.record.id} data-testid={`pm-repeat-row-${row.record.id}`} className="border-b border-[#EDEEF0] align-top hover:bg-[#EAF3FB] last:border-0">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-gray-900">{row.record.name}</div>
                       {row.record.code ? <div className="text-base text-gray-600">{row.record.code}</div> : null}
@@ -238,7 +238,7 @@ export function RepeatStagesTable({ rows, scope, canEdit, isFetching, draftVersi
                           href={href}
                           data-testid={`pm-repeat-eye-${row.record.id}`}
                           aria-label={t("pricingManager.table.openInPm", "Open {{name}} in Product Management", { name: row.record.name })}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
                         >
                           <Eye className="h-5 w-5" aria-hidden="true" />
                         </Link>

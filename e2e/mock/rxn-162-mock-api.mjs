@@ -133,6 +133,9 @@ function buildField(def, scopeType, scopeId) {
   const base = {
     field_key: def.key,
     label: def.label,
+    row_label: def.row_label ?? null,
+    category: def.category ?? null,
+    row_code: def.row_code ?? null,
     tab: def.tab ?? null,
     applicable: def.applicable !== false,
     inactive_reason: def.applicable === false ? (def.reason ?? "Not applicable") : null,
@@ -165,7 +168,7 @@ const ENTITY = { products: "product", addons: "addon", stages: "stage", repeat_s
 // the required-add-on flag is NOT a section field (it has its own endpoint, E-17).
 function rowFor(section, rec, scopeType, scopeId) {
   return {
-    record: { id: rec.id, name: rec.name, code: rec.code || null, category: null, subcategory_id: null, status: "Active", pm_link: { entity: ENTITY[section] ?? "product", id: rec.id } },
+    record: { id: rec.id, name: rec.name, code: rec.code || null, category: rec.category ?? null, subcategory: rec.subcategory ?? null, subcategory_id: null, stage_type: rec.stage_type ?? null, teeth_strategy: rec.teeth_strategy ?? null, config: rec.config ?? null, status: "Active", pm_link: { entity: ENTITY[section] ?? "product", id: rec.id } },
     fields: rec.fields.filter((f) => f.kind !== "required").map((f) => buildField(f, scopeType, scopeId)),
   }
 }
@@ -414,6 +417,24 @@ function routeMore({ res, url, sub, body, m }) {
   if (members && m === "GET") {
     const q = (url.searchParams.get("q") || "").toLowerCase()
     ok(res, state.offices.filter((o) => o.group_id === Number(members[1]) && (!q || o.name.toLowerCase().includes(q))).map((o) => ({ office_id: o.id, name: o.name, type: "office", joined_at: "2026-11-01T10:00:00Z", office_price_count: ownCount(o.id) })))
+    return true
+  }
+  // Membership applies at once (no draft): join (a move when the office is in another group) and leave.
+  const mem = /^\/groups\/(\d+)\/members\/(join|leave)$/.exec(sub)
+  if (mem && m === "POST") {
+    const group = findGroup(mem[1])
+    const office = findOffice(body.office_id)
+    if (!group || !office) { send(res, 404, { success: false, message: "Not found.", error: "not_found" }); return true }
+    if (mem[2] === "join") {
+      if (office.group_id === group.id) { send(res, 422, { success: false, message: "This office is already in the group.", error: "office_already_in_group" }); return true }
+      office.group_id = group.id
+      const own = (state.officeOverrides[office.id] ??= {})
+      for (const k of body.replace_keys ?? []) if (has(group.template, k)) own[k] = group.template[k]
+    } else {
+      if (office.group_id !== group.id) { send(res, 404, { success: false, message: "This office is not in the group.", error: "not_a_member" }); return true }
+      office.group_id = null
+    }
+    ok(res, { ok: true })
     return true
   }
   const prev = /^\/groups\/(\d+)\/(join|leave)-preview$/.exec(sub)

@@ -128,17 +128,17 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
         ) : confirmDiscard ? (
           <div className="flex flex-wrap items-center gap-2" data-testid="pm-discard-confirm">
             <span className="text-base text-gray-800">{t("pricingManager.review.discardAsk", "Discard all draft changes? This cannot be undone.")}</span>
-            <Button type="button" variant="destructive" className="h-11 text-base" onClick={doDiscard} disabled={discard.isPending} data-testid="pm-discard-yes">
+            <Button type="button" variant="destructive" className="h-9 text-base" onClick={doDiscard} disabled={discard.isPending} data-testid="pm-discard-yes">
               {t("pricingManager.review.discardYes", "Discard draft")}
             </Button>
-            <Button type="button" variant="secondary" className="h-11 text-base" onClick={() => setConfirmDiscard(false)} data-testid="pm-discard-no">
+            <Button type="button" variant="secondary" className="h-9 text-base" onClick={() => setConfirmDiscard(false)} data-testid="pm-discard-no">
               {t("pricingManager.review.keepDraft", "Keep draft")}
             </Button>
           </div>
         ) : (
           <>
             {canEdit && entries.length > 0 ? (
-              <Button type="button" variant="outline" className="mr-auto h-11 text-base" onClick={() => setConfirmDiscard(true)} data-testid="pm-discard">
+              <Button type="button" variant="outline" className="mr-auto h-9 text-base" onClick={() => setConfirmDiscard(true)} data-testid="pm-discard">
                 {t("pricingManager.review.discard", "Discard draft")}
               </Button>
             ) : null}
@@ -190,10 +190,10 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
               {groups.map((group) => (
                 <section key={`${group[0].scope_type}:${group[0].scope_id}`} aria-label={group[0].scope_name} data-testid={`pm-review-scope-${group[0].scope_type}-${group[0].scope_id}`} className="flex flex-col gap-2">
                   <h3 className="text-lg font-semibold text-gray-900">{group[0].scope_name}</h3>
-                  <div className="overflow-x-auto rounded-lg border-[1.5px] border-[#E0E0E0]">
+                  <div className="overflow-x-auto rounded-lg border border-gray-200">
                     <table className="w-full min-w-[720px] text-base">
                       <thead>
-                        <tr className="border-b border-[#E0E0E0] bg-gray-50 text-left">
+                        <tr className="border-b border-gray-200 bg-[#F2F2F2] text-left">
                           <th className="px-4 py-2 font-semibold">{t("pricingManager.review.change", "Change")}</th>
                           <th className="px-4 py-2 font-semibold">{t("pricingManager.review.old", "Old")}</th>
                           <th className="px-4 py-2 font-semibold">{t("pricingManager.review.new", "New")}</th>
@@ -205,7 +205,7 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
                         {group.map((e) => {
                           const text = changeText(t, e)
                           return (
-                            <tr key={e.entry_id} data-testid={`pm-review-row-${e.scope_type}-${e.scope_id}-${e.field_key}`} className="border-b border-[#EEEEEE] align-top last:border-0">
+                            <tr key={e.entry_id} data-testid={`pm-review-row-${e.scope_type}-${e.scope_id}-${e.field_key}`} className="border-b border-[#EDEEF0] align-top last:border-0">
                               <td className="px-4 py-2">
                                 <div className="font-medium text-gray-900">{e.record_name ? `${e.record_name} · ${e.label}` : e.label}</div>
                                 {e.stale ? (
@@ -237,13 +237,13 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
               ) : null}
 
               {canEdit ? (
-                <fieldset className="flex flex-col gap-3 rounded-lg border-[1.5px] border-[#E0E0E0] p-4">
+                <fieldset className="flex flex-col gap-3 rounded-lg border border-gray-200 p-4">
                   <legend className="px-1 font-semibold text-gray-900">{t("pricingManager.review.when", "When should this apply?")}</legend>
-                  <label className="flex min-h-[44px] items-center gap-2 text-base text-gray-800">
+                  <label className="flex min-h-[36px] items-center gap-2 text-base text-gray-800">
                     <input type="radio" name="pm-publish-mode" checked={mode === "now"} onChange={() => setMode("now")} data-testid="pm-mode-now" className="h-5 w-5 accent-[#1162A8]" />
                     {t("pricingManager.review.modeNow", "Publish now")}
                   </label>
-                  <label className="flex min-h-[44px] items-center gap-2 text-base text-gray-800">
+                  <label className="flex min-h-[36px] items-center gap-2 text-base text-gray-800">
                     <input type="radio" name="pm-publish-mode" checked={mode === "schedule"} onChange={() => setMode("schedule")} data-testid="pm-mode-schedule" className="h-5 w-5 accent-[#1162A8]" />
                     {t("pricingManager.review.modeSchedule", "Schedule for a date and time ({{zone}})", { zone: timeZoneLabel(timeZone) })}
                   </label>

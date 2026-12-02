@@ -105,7 +105,7 @@ export function ConnectionCombobox({ value, selectedName, onSelect, excludeIds =
                 setOpen(false)
               }
             }}
-            className="h-11 w-full rounded-lg border-[1.5px] border-[#E0E0E0] bg-white pl-10 pr-3 text-base focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
+            className="h-9 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-3 text-base focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
           />
         </span>
       </label>
@@ -115,7 +115,7 @@ export function ConnectionCombobox({ value, selectedName, onSelect, excludeIds =
           role="listbox"
           aria-label={label}
           data-testid={`${testId}-list`}
-          className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border-[1.5px] border-[#E0E0E0] bg-white py-1 shadow-lg"
+          className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
         >
           {query.isLoading ? (
             <li className="flex items-center gap-2 px-4 py-3 text-base text-gray-600">
@@ -140,7 +140,7 @@ export function ConnectionCombobox({ value, selectedName, onSelect, excludeIds =
                 }}
                 onMouseEnter={() => setActive(index)}
                 className={cn(
-                  "flex min-h-[44px] cursor-pointer flex-col justify-center px-4 py-2 text-base",
+                  "flex min-h-[36px] cursor-pointer flex-col justify-center px-4 py-2 text-base",
                   index === active ? "bg-[#dfeefb]" : "bg-white",
                   c.office_id === value && "font-semibold",
                 )}

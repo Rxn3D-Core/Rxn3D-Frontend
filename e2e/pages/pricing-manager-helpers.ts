@@ -69,7 +69,7 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
-/** Visible text elements inside a container that render below `minPx` (default 16), as "tag.class: text (size)". */
+/** Visible text elements inside a container that render below `minPx` (default 16, the desktop minimum), as "tag.class: text (size)". */
 export async function textSmallerThan(page: Page, selector: string, minPx = 16) {
   return page.evaluate(
     ({ sel, minPx }) => {

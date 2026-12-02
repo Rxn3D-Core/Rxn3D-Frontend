@@ -26,14 +26,42 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
       await expect(page.getByTestId(`pm-section-${id}`)).toBeVisible()
     }
     // FE-1 shipped Lab Default only; FE-2 adds the other two (see pricing-manager-fe2.spec.ts).
-    await expect(page.getByTestId("pm-scope-lab")).toHaveAttribute("aria-checked", "true")
+    // Lab Default is the starting scope: no scope picker, no scope in the URL.
+    await expect(page.getByTestId("pm-scope-bar")).toHaveCount(0)
     // Lab Default has no Source column.
     await expect(page.getByTestId("pm-table")).toBeVisible()
     await expect(page.getByRole("columnheader", { name: "Source" })).toHaveCount(0)
-    // Invoice banner says it is display only.
-    await expect(page.getByTestId("pm-invoice-banner-note")).toContainText("Display only")
+    // The invoice view switch is hidden.
+    await expect(page.getByTestId("pm-invoice-banner")).toHaveCount(0)
     // No CSV controls.
     await expect(page.getByText(/csv|import|export/i)).toHaveCount(0)
+  })
+
+  test("teeth pricing shows its method, and every section has a base price column @smoke", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+
+    // Flipper is priced with custom tiers: the method radios show it and only the tiers are listed.
+    await page.getByTestId("pm-expand-3").click()
+    const panel = page.getByTestId("pm-detail-table-3")
+    await expect(panel.getByRole("radio", { name: "Custom price for each count" })).toBeChecked()
+    await expect(panel.getByRole("radio", { name: "Same price per tooth" })).not.toBeChecked()
+    await expect(panel.getByRole("columnheader", { name: "Charge rule" })).toBeVisible()
+    await expect(page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:1-2")).toContainText("1-2 teeth")
+
+    // Stages: base price column, plain Code header, no Category column.
+    await page.getByTestId("pm-section-stages").click()
+    await expect(page.getByRole("columnheader", { name: "Base price" })).toBeVisible()
+    await expect(page.getByRole("columnheader", { name: "Code", exact: true })).toBeVisible()
+    await expect(page.getByRole("columnheader", { name: /Category/ })).toHaveCount(0)
+    await expect(page.getByTestId("pm-price-stage_base:1")).toBeVisible()
+
+    for (const [id, key] of [["addons", "addon_base:13"], ["materials", "material_base:6"], ["advanced_fields", "adv_field:31"]]) {
+      await page.getByTestId(`pm-section-${id}`).click()
+      await expect(page.getByRole("columnheader", { name: "Base price" })).toBeVisible()
+      await expect(page.getByTestId(`pm-price-${key}`)).toBeVisible()
+    }
   })
 
   test("blank and $0.00 look different", async ({ page }) => {
@@ -79,12 +107,14 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     await expect(page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:3-5")).toContainText("3-5 teeth")
     await expect(page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:3-5").locator("input")).toHaveValue("130.00")
     // The eye opens the record in Product Management.
-    await expect(page.getByTestId("pm-eye-5")).toHaveAttribute("href", "/lab-product-library/products?edit=5")
-    // Expand all / Collapse all.
-    await page.getByTestId("pm-collapse-all").click()
-    await expect(page.getByTestId("pm-expanded-2")).toHaveCount(0)
+    await expect(page.getByTestId("pm-eye-5")).toHaveAttribute("href", "/lab-product-library/products?edit=5&q=Standard+Bridge")
+    // One toggle: it offers Expand All until every row is open, then Collapse All.
     await page.getByTestId("pm-expand-all").click()
     await expect(page.getByTestId("pm-expanded-2")).toBeVisible()
+    await expect(page.getByTestId("pm-expand-all")).toHaveCount(0)
+    await page.getByTestId("pm-collapse-all").click()
+    await expect(page.getByTestId("pm-expanded-2")).toHaveCount(0)
+    await expect(page.getByTestId("pm-expand-all")).toBeVisible()
   })
 
   test("an edit is a server draft overlay that survives section, filter and reload", async ({ page }) => {
@@ -104,7 +134,7 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
 
     // Section switch and back.
     await page.getByTestId("pm-section-addons").click()
-    await expect(page.getByTestId("pm-price-addon_catalog:13")).toBeVisible()
+    await expect(page.getByTestId("pm-price-addon_base:13")).toBeVisible()
     await page.getByTestId("pm-section-products").click()
     await expect(page.getByTestId("pm-price-product_base:5")).toHaveValue("95.00")
     // Filter change.
@@ -178,23 +208,6 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     expect(calls[0].body.selection.components).toEqual(["product_base"])
   })
 
-  test("invoice view toggle is display only and hides stage-only prices", async ({ page }) => {
-    await resetMock(page)
-    await signInLabAdmin(page)
-    await openPricingManager(page)
-
-    await page.getByTestId("pm-show-detail-2").click()
-    await expect(page.getByTestId("pm-detail-tab-2-stages")).toBeVisible()
-    const before = (await mockRequests(page)).filter((r) => r.method !== "GET").length
-    await page.getByTestId("pm-invoice-mode-product").click()
-    await expect(page.getByTestId("pm-section-stages")).toHaveCount(0)
-    await expect(page.getByTestId("pm-detail-tab-2-stages")).toHaveCount(0)
-    await page.getByTestId("pm-invoice-mode-stage").click()
-    await expect(page.getByTestId("pm-section-stages")).toBeVisible()
-    // No write call, so it is not a billing setting.
-    expect((await mockRequests(page)).filter((r) => r.method !== "GET").length).toBe(before)
-  })
-
   test("text is at least 16px", async ({ page }) => {
     await resetMock(page)
     await signInLabAdmin(page)
@@ -240,7 +253,7 @@ for (const [name, width, height] of [
   test.describe(`Pricing Manager FE-1 layout @ ${name}`, () => {
     test.use({ viewport: { width, height } })
 
-    test(`no page overflow, keyboard search, collapsible nav @${name}`, async ({ page }, testInfo) => {
+    test(`no page overflow, keyboard search, section tabs @${name}`, async ({ page }, testInfo) => {
       await resetMock(page)
       await signInLabAdmin(page)
       await openPricingManager(page)
@@ -250,11 +263,9 @@ for (const [name, width, height] of [
       await page.keyboard.type("hawley")
       await expect(page.getByTestId("pm-row-7")).toBeVisible()
       await expect(page.getByTestId("pm-row-5")).toHaveCount(0)
-      // Icon-only sidebar with tooltips.
-      await page.getByTestId("pm-nav-toggle").click()
-      await expect(page.getByTestId("pm-section-nav")).toHaveCSS("width", "64px")
-      await page.getByTestId("pm-section-addons").hover()
-      await expect(page.getByRole("tooltip").first()).toContainText("Add-ons")
+      // Section tabs switch the section.
+      await page.getByTestId("pm-section-addons").click()
+      await expect(page.getByTestId("pm-section-addons")).toHaveAttribute("aria-current", "page")
       await page.screenshot({ path: testInfo.outputPath(`rxn-162-fe1-${name}.png`), fullPage: false })
       await expectNoHorizontalOverflow(page)
     })

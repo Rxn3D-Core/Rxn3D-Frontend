@@ -48,6 +48,12 @@ export interface PmDraftOverlay {
 }
 
 export interface PmField {
+  /** Name shown for the row in a detail table (abutment add-on, platform, size); the label is used when absent. */
+  row_label?: string | null
+  /** Abutment add-ons: the main categories it applies to, or "All categories". */
+  category?: string | null
+  /** Stage fields only: the stage code, shown next to the stage name in the product detail. */
+  row_code?: string | null
   /** Stable key such as `addon_price:12:7` (design doc B3). */
   field_key: string
   label: string
@@ -83,6 +89,16 @@ export interface PmRecord {
   code: string | null
   category: string | null
   subcategory?: string | null
+  /** Products only: "Single stage", "Multi-stage" or "Not specified" (prototype Stage type column). */
+  stage_type?: string | null
+  /** Products priced per tooth: `same_per_tooth`, `first_tooth_more` or `custom_per_count`. Set in Product Management. */
+  /** Abutments and implants: the pricing method set in Product Management (shown, not edited, in the detail). */
+  config?: {
+    pricing_mode?: "once_per_abutment" | "per_option" | "once_per_implant" | "per_platform_option" | "per_size_option"
+    charge_timing?: "per_stage" | "per_case"
+    charge_scope?: string | null
+  } | null
+  teeth_strategy?: "same_per_tooth" | "first_tooth_more" | "custom_per_count" | null
   subcategory_id?: number | null
   status?: string | null
   /**

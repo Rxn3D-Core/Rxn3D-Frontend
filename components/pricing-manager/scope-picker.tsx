@@ -36,7 +36,7 @@ export function ScopePicker({ scope, onPick, onManageGroups }: ScopePickerProps)
             onSelect={(c) => onPick({ type: "office", id: c.office_id })}
           />
           {scope.id !== null ? (
-            <p className="min-h-[44px] self-end py-2 text-base text-gray-800" data-testid="pm-connection-group">
+            <p className="min-h-[36px] self-end py-2 text-base text-gray-800" data-testid="pm-connection-group">
               {chosen?.group_name
                 ? t("pricingManager.connection.inGroup", "Pricing group: {{name}}", { name: chosen.group_name })
                 : t("pricingManager.connection.noGroup", "No group assigned")}
@@ -49,7 +49,7 @@ export function ScopePicker({ scope, onPick, onManageGroups }: ScopePickerProps)
         <label className="flex min-w-[260px] flex-col gap-1 text-base font-medium text-gray-800">
           {t("pricingManager.groups.label", "Group")}
           <Select value={scope.id !== null ? String(scope.id) : undefined} onValueChange={(v) => onPick({ type: "group", id: Number(v) })}>
-            <SelectTrigger data-testid="pm-group-select" className="h-11 text-base">
+            <SelectTrigger data-testid="pm-group-select" className="h-9 text-base">
               <SelectValue placeholder={t("pricingManager.groups.choose", "Choose a group")} />
             </SelectTrigger>
             <SelectContent>
@@ -63,7 +63,7 @@ export function ScopePicker({ scope, onPick, onManageGroups }: ScopePickerProps)
         </label>
       ) : null}
 
-      <Button type="button" variant="outline" className="h-11 text-base md:ml-auto" onClick={onManageGroups} data-testid="pm-manage-groups">
+      <Button type="button" variant="outline" className="h-9 text-base md:ml-auto" onClick={onManageGroups} data-testid="pm-manage-groups">
         <Users className="mr-2 h-5 w-5" aria-hidden="true" />
         {t("pricingManager.groups.title", "Manage Groups")}
       </Button>

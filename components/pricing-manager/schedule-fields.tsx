@@ -26,7 +26,7 @@ export function ScheduleFields({ value, onChange, timeZone, idPrefix }: Schedule
           : t("pricingManager.schedule.invalid", "That date or time is not valid.")
       : null
   const input =
-    "h-11 rounded-lg border-[1.5px] border-[#E0E0E0] bg-white px-3 text-base focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
+    "h-9 rounded-lg border border-gray-200 bg-white px-3 text-base focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
   return (
     <div className="flex flex-col gap-2" data-testid={`${idPrefix}-fields`}>
       <div className="flex flex-wrap items-end gap-3">
@@ -53,7 +53,7 @@ export function ScheduleFields({ value, onChange, timeZone, idPrefix }: Schedule
             className={input}
           />
         </label>
-        <p className="min-h-[44px] py-2 text-base text-gray-800" data-testid={`${idPrefix}-zone`}>
+        <p className="min-h-[36px] py-2 text-base text-gray-800" data-testid={`${idPrefix}-zone`}>
           {t("pricingManager.schedule.zone", "Lab time: {{zone}}", { zone: timeZoneLabel(timeZone) })}
         </p>
       </div>

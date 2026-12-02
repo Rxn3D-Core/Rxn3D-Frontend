@@ -18,7 +18,7 @@ export type MembershipAction =
 interface MembershipPreviewModalProps {
   action: MembershipAction | null
   onClose: () => void
-  /** Adds the join or leave to the draft. `replaceKeys` lists the office prices the user chose to replace (join only). */
+  /** Applies the join or leave now. `replaceKeys` lists the office prices the user chose to replace (join only). */
   onConfirm: (action: MembershipAction, replaceKeys: string[]) => void
   saving: boolean
 }
@@ -30,7 +30,7 @@ const label = (field: { label: string; record_name?: string | null }) =>
  * Join/Leave preview (design doc C5). Join: lists the office prices a group price would replace, how many
  * rows would be filled and how many are kept; "keep my office prices" is the default. Leave: lists the
  * group-marked rows that would be deleted and the Lab Default value each falls back to.
- * Confirming only adds a draft entry; nothing changes until the draft is published.
+ * Confirming applies it at once (membership has no draft).
  */
 export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: MembershipPreviewModalProps) {
   const { t } = useTranslation()
@@ -95,7 +95,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
           ? t("pricingManager.membership.joinTitle", "Add {{office}} to {{group}}", { office: action.officeName, group: action.groupName })
           : t("pricingManager.membership.leaveTitle", "Remove {{office}} from {{group}}", { office: action.officeName, group: action.groupName })
       }
-      description={t("pricingManager.membership.draftNote", "This is added to your draft. Prices change only when you publish.")}
+      description={t("pricingManager.membership.nowNote", "This applies as soon as you confirm. Prices on the office change straight away.")}
       footer={
         <>
           <Button className="text-base" type="button" variant="secondary" onClick={onClose} data-testid={`pm-${action.mode}-cancel`}>
@@ -103,7 +103,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
           </Button>
           <Button className="text-base" type="button" disabled={!ready || saving} onClick={confirm} data-testid={`pm-${action.mode}-confirm`}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-            {t("pricingManager.membership.addToDraft", "Add to draft")}
+            {action.mode === "join" ? t("pricingManager.membership.confirmJoin", "Add to group") : t("pricingManager.membership.confirmLeave", "Remove from group")}
           </Button>
         </>
       }
@@ -122,7 +122,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
           <p className="rounded-lg bg-[#FFF8EC] px-4 py-3 text-base text-[#6B4200]" data-testid="pm-join-preview-skipped">
             {t(
               "pricingManager.membership.previewSkipped",
-              "A preview is not available while the office is still in its current group. The move keeps the office's own prices; group prices fill the blanks when you publish.",
+              "A preview is not available while the office is still in its current group. The move keeps the office's own prices; the group's prices fill the blanks straight away.",
             )}
           </p>
         ) : null}
@@ -154,7 +154,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
             {joinData.replace.length > 0 ? (
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1 font-semibold text-gray-900">{t("pricingManager.membership.choose", "Office prices that conflict")}</legend>
-                <label className="flex min-h-[44px] items-center gap-2 text-base text-gray-800">
+                <label className="flex min-h-[36px] items-center gap-2 text-base text-gray-800">
                   <input
                     type="radio"
                     name="pm-join-mode"
@@ -165,7 +165,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
                   />
                   {t("pricingManager.membership.keepOwn", "Keep my office prices (recommended)")}
                 </label>
-                <label className="flex min-h-[44px] items-center gap-2 text-base text-gray-800">
+                <label className="flex min-h-[36px] items-center gap-2 text-base text-gray-800">
                   <input
                     type="radio"
                     name="pm-join-mode"
@@ -176,10 +176,10 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
                   />
                   {t("pricingManager.membership.replace", "Replace the selected office prices with the group prices")}
                 </label>
-                <div className="overflow-x-auto rounded-lg border-[1.5px] border-[#E0E0E0]">
+                <div className="overflow-x-auto rounded-lg border border-gray-200">
                   <table className="w-full min-w-[520px] text-base" data-testid="pm-join-table">
                     <thead>
-                      <tr className="border-b border-[#E0E0E0] bg-gray-50 text-left">
+                      <tr className="border-b border-gray-200 bg-[#F2F2F2] text-left">
                         {!keepOwn ? <th className="w-12 px-4 py-2"><span className="sr-only">{t("pricingManager.membership.select", "Replace")}</span></th> : null}
                         <th className="px-4 py-2 font-semibold">{t("pricingManager.bulk.field", "Field")}</th>
                         <th className="px-4 py-2 font-semibold">{t("pricingManager.membership.officePrice", "Office price")}</th>
@@ -188,7 +188,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
                     </thead>
                     <tbody>
                       {joinData.replace.map((row) => (
-                        <tr key={row.field_key} data-testid={`pm-join-row-${row.field_key}`} className="border-b border-[#EEEEEE] last:border-0">
+                        <tr key={row.field_key} data-testid={`pm-join-row-${row.field_key}`} className="border-b border-[#EDEEF0] last:border-0">
                           {!keepOwn ? (
                             <td className="px-4 py-2">
                               <Checkbox
@@ -223,10 +223,10 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
               })}
             </p>
             {leaveData.delete.length > 0 ? (
-              <div className="overflow-x-auto rounded-lg border-[1.5px] border-[#E0E0E0]">
+              <div className="overflow-x-auto rounded-lg border border-gray-200">
                 <table className="w-full min-w-[520px] text-base" data-testid="pm-leave-table">
                   <thead>
-                    <tr className="border-b border-[#E0E0E0] bg-gray-50 text-left">
+                    <tr className="border-b border-gray-200 bg-[#F2F2F2] text-left">
                       <th className="px-4 py-2 font-semibold">{t("pricingManager.bulk.field", "Field")}</th>
                       <th className="px-4 py-2 font-semibold">{t("pricingManager.membership.fromGroup", "Price from the group")}</th>
                       <th className="px-4 py-2 font-semibold">{t("pricingManager.membership.fallback", "Lab Default after leaving")}</th>
@@ -234,7 +234,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
                   </thead>
                   <tbody>
                     {leaveData.delete.map((row) => (
-                      <tr key={row.field_key} data-testid={`pm-leave-row-${row.field_key}`} className="border-b border-[#EEEEEE] last:border-0">
+                      <tr key={row.field_key} data-testid={`pm-leave-row-${row.field_key}`} className="border-b border-[#EDEEF0] last:border-0">
                         <td className="px-4 py-2">{label(row)}</td>
                         <td className="px-4 py-2 tabular-nums">{amountText(t, row.office_value, row.office_mode)}</td>
                         <td className="px-4 py-2 font-medium tabular-nums">{amountText(t, row.fallback_value)}</td>

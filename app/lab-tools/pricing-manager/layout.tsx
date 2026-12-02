@@ -2,6 +2,7 @@ import type React from "react"
 import type { Metadata } from "next"
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
 import { Header } from "@/components/header"
+import { PricingManagerSidebar } from "@/components/pricing-manager/pricing-manager-sidebar"
 import { PanelRoute } from "@/components/panel-route"
 import { ProtectedRoute } from "@/components/protected-route"
 
@@ -19,7 +20,10 @@ export default function PricingManagerLayout({ children }: { children: React.Rea
           <DashboardSidebar />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <Header />
-            <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              <PricingManagerSidebar />
+              <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+            </div>
           </div>
         </div>
       </PanelRoute>

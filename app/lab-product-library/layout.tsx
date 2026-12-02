@@ -24,7 +24,6 @@ import { ProtectedRoute } from "@/components/protected-route"
 import { PanelRoute } from "@/components/panel-route"
 import { PermissionRoute } from "@/components/permission-route"
 import { ROUTE_PERMISSIONS } from "@/lib/route-permissions"
-import { PricingManagerEntry } from "@/components/pricing-manager/pricing-manager-entry"
 
 const SUPERADMIN_ONLY = process.env.NEXT_PUBLIC_PRODUCT_MGMT_SUPERADMIN_ONLY === "true"
 
@@ -77,7 +76,6 @@ export default function LabProductLibraryLayout({
                                   <div className="flex-1 flex overflow-hidden">
                                     <ProductSidebar />
                                     <main className="flex-1 overflow-auto">
-                                      <PricingManagerEntry />
                                       {children}
                                     </main>
                                   </div>

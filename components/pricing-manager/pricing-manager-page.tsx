@@ -3,19 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { History, Layers, Loader2, Search, ShieldAlert, SlidersHorizontal, X } from "lucide-react"
+import { BadgeDollarSign, ChevronsDownUp, ChevronsUpDown, History, Layers, Loader2, Search, ShieldAlert, SlidersHorizontal, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ApplyChangesButton } from "@/components/pricing-manager/apply-changes-button"
 import { BulkAdjustModal } from "@/components/pricing-manager/bulk-adjust-modal"
-import { InvoiceModeBanner } from "@/components/pricing-manager/invoice-mode-banner"
 import { ManageGroupsModal } from "@/components/pricing-manager/manage-groups-modal"
 import { RequiredAddonCheckbox } from "@/components/pricing-manager/required-addon-checkbox"
 import { RepeatStagesTable } from "@/components/pricing-manager/repeat-stages-table"
 import { PublicationsModal } from "@/components/pricing-manager/publications-modal"
 import { ReviewModal } from "@/components/pricing-manager/review-modal"
-import { ScopeBar } from "@/components/pricing-manager/scope-bar"
 import { ScopePicker } from "@/components/pricing-manager/scope-picker"
 import { SectionNav } from "@/components/pricing-manager/section-nav"
 import { SectionTable } from "@/components/pricing-manager/section-table"
@@ -25,10 +23,9 @@ import { usePricingEdits } from "@/hooks/use-pricing-edits"
 import { pricingManagerAccess } from "@/lib/pricing-manager/access"
 import { requiredFieldFor, rowHasDetail, STAGE_ONLY_TABS } from "@/lib/pricing-manager/fields"
 import { PRICING_MANAGER_PATH, parseSection, sectionsForView, type InvoiceView } from "@/lib/pricing-manager/sections"
-import { readUiValue, writeUiValue } from "@/lib/pricing-manager/ui-storage"
 import { useViewerTimeZone } from "@/lib/timezone/use-viewer-time-zone"
 import { isPricingManagerDisabled, isPricingManagerForbidden } from "@/services/pricing-manager-service"
-import type { PmField, PmRow, PmScope, PmScopeType, PmSectionId } from "@/types/pricing-manager"
+import type { PmField, PmRow, PmScope, PmSectionId } from "@/types/pricing-manager"
 
 const PER_PAGE_OPTIONS = [25, 50, 100] as const
 const ALL = "__all__"
@@ -59,23 +56,9 @@ export function PricingManagerPage() {
   const access = pricingManagerAccess({ fullAccess: isSuperadmin || isActingAsLabAdmin, hasPermission })
   const canEdit = access === "edit"
 
-  // Invoice view is a display toggle only; remembered per viewer in the browser, never sent anywhere.
-  const [invoiceView, setInvoiceViewState] = useState<InvoiceView>("stage")
-  const [navCollapsed, setNavCollapsed] = useState(false)
-  useEffect(() => {
-    if (readUiValue("invoice-view") === "product") setInvoiceViewState("product")
-    if (readUiValue("nav-collapsed") === "1") setNavCollapsed(true)
-  }, [])
-  const setInvoiceView = (view: InvoiceView) => {
-    setInvoiceViewState(view)
-    writeUiValue("invoice-view", view)
-  }
-  const toggleNav = () => {
-    setNavCollapsed((v) => {
-      writeUiValue("nav-collapsed", v ? "0" : "1")
-      return !v
-    })
-  }
+  // The invoice view switch (Charge by stage / Charge by product) is hidden for now: the page always shows the
+  // stage view. InvoiceModeBanner and sectionsForView() stay in the code so it can come back.
+  const invoiceView: InvoiceView = "stage"
 
   const visibleSections = sectionsForView(invoiceView)
   const requested = parseSection(searchParams?.get("section"))
@@ -104,6 +87,7 @@ export function PricingManagerPage() {
   const [searchText, setSearchText] = useState("")
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("")
+  const [subcategory, setSubcategory] = useState("")
   const [status, setStatus] = useState("")
   const [sort, setSort] = useState("name")
   const [page, setPage] = useState(1)
@@ -136,6 +120,7 @@ export function PricingManagerPage() {
     lastResetKey.current = key
     // Other sections have other categories; selection belongs to one section and scope.
     setCategory("")
+    setSubcategory("")
     setStatus("")
     setSelected(new Set())
     const j = jumpPending.current
@@ -163,7 +148,7 @@ export function PricingManagerPage() {
     return () => document.removeEventListener("pointerdown", clear)
   }, [highlightId])
 
-  const query = { scope, search, category, status, sort, page, per_page: perPage }
+  const query = { scope, search, category, subcategory, status, sort, page, per_page: perPage }
   // A non-lab scope needs a chosen office or group before there is anything to load.
   const scopeChosen = scope.type === "lab" || scope.id !== null
   const sectionQuery = usePricingSection(section, query, access !== "none" && scopeChosen)
@@ -185,6 +170,11 @@ export function PricingManagerPage() {
     return [...new Set(rows.map((r) => r.record.category).filter((c): c is string => !!c))].sort()
   }, [meta, rows])
 
+  const subcategories = useMemo(() => {
+    if (meta?.subcategories?.length) return meta.subcategories
+    return [...new Set(rows.map((r) => r.record.subcategory).filter((c): c is string => !!c))].sort()
+  }, [meta, rows])
+
   // Bring the highlighted row into view once its page has loaded.
   const highlightedLoaded = highlightId !== null && rows.some((r) => r.record.id === highlightId)
   useEffect(() => {
@@ -192,6 +182,7 @@ export function PricingManagerPage() {
   }, [highlightedLoaded, highlightId])
 
   const expandableIds = rows.filter((r) => rowHasDetail(r, hiddenTabs)).map((r) => r.record.id)
+  const allExpanded = expandableIds.length > 0 && expandableIds.every((id) => expanded.has(id))
   const selectedRows = rows.filter((r) => selected.has(r.record.id))
 
   const onSort = (column: "name") => setSort((prev) => (prev === column ? `-${column}` : column))
@@ -231,8 +222,6 @@ export function PricingManagerPage() {
     )
   }
 
-  const enabledScopes: PmScopeType[] = ["lab", "office", "group"]
-
   /** Required add-on checkbox: Individual Connections only, next to a product-linked add-on's price. */
   const renderFieldExtra = (field: PmField, row: PmRow) => {
     if (scope.type !== "office" || !field.field_key.startsWith("addon_price:")) return null
@@ -264,18 +253,20 @@ export function PricingManagerPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0" data-testid="pricing-manager-page">
-      <SectionNav sections={visibleSections} active={section} onSelect={(id) => setUrl({ section: id })} collapsed={navCollapsed} onToggleCollapsed={toggleNav} />
-
-      <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-auto px-4 py-4">
-        <header className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900" data-testid="pm-title">
+    <div className="flex h-full min-h-0 flex-col bg-white" data-testid="pricing-manager-page">
+        <header className="flex flex-col gap-2 border-b border-gray-200 bg-gray-50/50 px-6 py-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="rounded-lg bg-[#1162a8] p-2 text-white">
+              <BadgeDollarSign className="h-5 w-5" />
+            </span>
+            <div>
+            <h1 className="text-xl font-semibold text-gray-900" data-testid="pm-title">
               {t("pricingManager.title", "Pricing Manager")}
             </h1>
-            <p className="text-base text-gray-700">
-              {t("pricingManager.subtitle", "Edit prices in one place. Product Management still owns which fields, stages and add-ons exist.")}
+            <p className="text-base text-gray-500">
+              {t("pricingManager.subtitle", "Manage lab prices and connection exceptions")}
             </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {!canEdit ? (
@@ -284,7 +275,7 @@ export function PricingManagerPage() {
               </span>
             ) : null}
             {batchesQuery.data && batchesQuery.data.length > 0 ? (
-              <Button type="button" variant="outline" className="h-11 text-base" onClick={() => setPubsOpen(true)} data-testid="pm-publications-open">
+              <Button type="button" variant="outline" className="h-9 text-base" onClick={() => setPubsOpen(true)} data-testid="pm-publications-open">
                 <Layers className="mr-2 h-5 w-5" aria-hidden="true" />
                 {t("pricingManager.publications.open", "Publications: {{count}}", { count: batchesQuery.data.length })}
               </Button>
@@ -292,7 +283,7 @@ export function PricingManagerPage() {
             <Link
               href={`${PRICING_MANAGER_PATH}/change-logs`}
               data-testid="pm-change-logs-link"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-base font-medium text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg px-3 text-base font-medium text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
             >
               <History className="h-5 w-5" aria-hidden="true" />
               {t("pricingManager.logs.link", "Price Change Logs")}
@@ -311,35 +302,64 @@ export function PricingManagerPage() {
             </span>
           </div>
         </header>
+      <SectionNav sections={visibleSections} active={section} onSelect={(id) => setUrl({ section: id })} />
 
-        <InvoiceModeBanner value={invoiceView} onChange={setInvoiceView} />
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6 [&>*]:shrink-0">
+        {scope.type !== "lab" ? (
+          <div className="flex flex-wrap items-center gap-3" data-testid="pm-scope-bar">
+            <ScopePicker scope={scope} onPick={(next) => setUrl({ scope: next })} onManageGroups={() => setGroupsOpen(true)} />
+          </div>
+        ) : null}
 
-        <ScopeBar value={scope.type} enabled={enabledScopes} onChange={(type) => setUrl({ scope: { type, id: null } })}>
-          <ScopePicker scope={scope} onPick={(next) => setUrl({ scope: next })} onManageGroups={() => setGroupsOpen(true)} />
-        </ScopeBar>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-base text-gray-700" data-testid="pm-filters">
+          <span className="font-medium">{t("pricingManager.filters.show", "Show")}</span>
+          <Select
+            value={String(perPage)}
+            onValueChange={(v) => {
+              setPerPage(Number(v))
+              setPage(1)
+            }}
+          >
+            <SelectTrigger data-testid="pm-per-page" aria-label={t("pricingManager.filters.perPage", "Rows per page")} className="h-9 w-20 text-base">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PER_PAGE_OPTIONS.map((n) => (
+                <SelectItem key={n} value={String(n)} className="text-base">
+                  {n}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="font-medium">{t("pricingManager.filters.entries", "entries")}</span>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" data-testid="pm-filters">
-          <label className="flex min-w-[240px] flex-1 flex-col gap-1 text-base font-medium text-gray-800">
-            {t("pricingManager.filters.search", "Search")}
-            <span className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchText}
-                onChange={(e) => {
-                  setSearchText(e.target.value)
-                  setPage(1)
-                }}
-                placeholder={t("pricingManager.filters.searchPlaceholder", "Search by name or code")}
-                data-testid="pm-search"
-                className="h-11 w-full rounded-lg border-[1.5px] border-[#E0E0E0] bg-white pl-10 pr-3 text-base focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
-              />
-            </span>
-          </label>
+          <span className="font-medium">{t("pricingManager.filters.status", "Status")}</span>
+          <Select
+            value={status || ALL}
+            onValueChange={(v) => {
+              setStatus(v === ALL ? "" : v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger data-testid="pm-status-filter" aria-label={t("pricingManager.filters.status", "Status")} className="h-9 w-24 text-base">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL} className="text-base">
+                {t("pricingManager.filters.allStatuses", "All")}
+              </SelectItem>
+              <SelectItem value="Active" className="text-base">
+                {t("pricingManager.filters.active", "Active")}
+              </SelectItem>
+              <SelectItem value="Inactive" className="text-base">
+                {t("pricingManager.filters.inactive", "Inactive")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
 
           {categories.length > 0 ? (
-            <label className="flex min-w-[200px] flex-col gap-1 text-base font-medium text-gray-800">
-              {t("pricingManager.filters.category", "Category")}
+            <>
+              <span className="font-medium">{t("pricingManager.filters.category", "Category")}</span>
               <Select
                 value={category || ALL}
                 onValueChange={(v) => {
@@ -347,12 +367,12 @@ export function PricingManagerPage() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger data-testid="pm-category-filter" className="h-11 text-base">
+                <SelectTrigger data-testid="pm-category-filter" aria-label={t("pricingManager.filters.category", "Category")} className="h-9 w-48 text-base">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ALL} className="text-base">
-                    {t("pricingManager.filters.allCategories", "All categories")}
+                    {t("pricingManager.filters.allCategories", "All Categories")}
                   </SelectItem>
                   {categories.map((c) => (
                     <SelectItem key={c} value={c} className="text-base">
@@ -361,75 +381,75 @@ export function PricingManagerPage() {
                   ))}
                 </SelectContent>
               </Select>
-            </label>
+            </>
           ) : null}
 
-          <label className="flex min-w-[160px] flex-col gap-1 text-base font-medium text-gray-800">
-            {t("pricingManager.filters.status", "Status")}
-            <Select
-              value={status || ALL}
-              onValueChange={(v) => {
-                setStatus(v === ALL ? "" : v)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger data-testid="pm-status-filter" className="h-11 text-base">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL} className="text-base">
-                  {t("pricingManager.filters.allStatuses", "All statuses")}
-                </SelectItem>
-                <SelectItem value="Active" className="text-base">
-                  {t("pricingManager.filters.active", "Active")}
-                </SelectItem>
-                <SelectItem value="Inactive" className="text-base">
-                  {t("pricingManager.filters.inactive", "Inactive")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </label>
-
-          <label className="flex min-w-[140px] flex-col gap-1 text-base font-medium text-gray-800">
-            {t("pricingManager.filters.perPage", "Rows per page")}
-            <Select
-              value={String(perPage)}
-              onValueChange={(v) => {
-                setPerPage(Number(v))
-                setPage(1)
-              }}
-            >
-              <SelectTrigger data-testid="pm-per-page" className="h-11 text-base">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PER_PAGE_OPTIONS.map((n) => (
-                  <SelectItem key={n} value={String(n)} className="text-base">
-                    {n}
+          {subcategories.length > 0 ? (
+            <>
+              <span className="font-medium">{t("pricingManager.filters.subcategory", "Subcategory")}</span>
+              <Select
+                value={subcategory || ALL}
+                onValueChange={(v) => {
+                  setSubcategory(v === ALL ? "" : v)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger data-testid="pm-subcategory-filter" aria-label={t("pricingManager.filters.subcategory", "Subcategory")} className="h-9 w-48 text-base">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL} className="text-base">
+                    {t("pricingManager.filters.allSubcategories", "All Subcategories")}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
+                  {subcategories.map((c) => (
+                    <SelectItem key={c} value={c} className="text-base">
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" size="lg" className="text-base" disabled={expandableIds.length === 0 || section === "repeat_stages"} onClick={() => setExpanded(new Set(expandableIds))} data-testid="pm-expand-all">
-              {t("pricingManager.filters.expandAll", "Expand all")}
-            </Button>
-            <Button type="button" variant="secondary" size="lg" className="text-base" disabled={expanded.size === 0} onClick={() => setExpanded(new Set())} data-testid="pm-collapse-all">
-              {t("pricingManager.filters.collapseAll", "Collapse all")}
-            </Button>
-            {canEdit && section !== "repeat_stages" ? (
-              <Button type="button" variant="outline" size="lg" className="text-base" disabled={selected.size === 0} onClick={() => setBulkOpen(true)} data-testid="pm-bulk-open">
-                <SlidersHorizontal className="mr-2 h-5 w-5" aria-hidden="true" />
-                {t("pricingManager.bulk.open", "Bulk Adjust")}
-                {selected.size > 0 ? ` (${selected.size})` : ""}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {canEdit && section !== "repeat_stages" && selected.size > 0 ? (
+              <Button type="button" variant="outline" className="h-9 text-base" onClick={() => setBulkOpen(true)} data-testid="pm-bulk-open">
+                <SlidersHorizontal className="mr-2 h-4 w-4" aria-hidden="true" />
+                {t("pricingManager.bulk.open", "Bulk adjust")} ({selected.size})
               </Button>
             ) : null}
+            {section !== "repeat_stages" && expandableIds.length > 0 ? (
+              // One toggle instead of two buttons: it offers whichever action makes sense now.
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 text-base"
+                onClick={() => setExpanded(allExpanded ? new Set() : new Set(expandableIds))}
+                data-testid={allExpanded ? "pm-collapse-all" : "pm-expand-all"}
+              >
+                {allExpanded ? <ChevronsDownUp className="mr-2 h-4 w-4" aria-hidden="true" /> : <ChevronsUpDown className="mr-2 h-4 w-4" aria-hidden="true" />}
+                {allExpanded ? t("pricingManager.filters.collapseAll", "Collapse All") : t("pricingManager.filters.expandAll", "Expand All")}
+              </Button>
+            ) : null}
+            <span className="relative min-w-[220px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchText}
+                onChange={(e) => {
+                  setSearchText(e.target.value)
+                  setPage(1)
+                }}
+                placeholder={t("pricingManager.filters.searchPlaceholder", "Search name or code...")}
+                aria-label={t("pricingManager.filters.search", "Search")}
+                data-testid="pm-search"
+                className="h-10 w-full rounded-md border border-gray-300 bg-white pl-10 pr-3 text-base focus:border-[#1162a8] focus:outline-none focus:ring-1 focus:ring-[#1162a8]"
+              />
+            </span>
           </div>
         </div>
 
-        {search || category || status ? (
+        {search || category || subcategory || status ? (
           <div className="flex flex-wrap items-center gap-2 text-base text-gray-700">
             <button
               type="button"
@@ -438,9 +458,10 @@ export function PricingManagerPage() {
                 setSearchText("")
                 setSearch("")
                 setCategory("")
+                setSubcategory("")
                 setStatus("")
               }}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-md px-2 text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
               {t("pricingManager.filters.clear", "Clear filters")}
@@ -449,7 +470,7 @@ export function PricingManagerPage() {
         ) : null}
 
         {!scopeChosen ? (
-          <div data-testid="pm-choose-scope" className="rounded-lg border-[1.5px] border-dashed border-[#E0E0E0] bg-white p-8 text-center text-base text-gray-700">
+          <div data-testid="pm-choose-scope" className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-base text-gray-700">
             {scope.type === "office"
               ? t("pricingManager.scope.chooseOffice", "Search for an office to see and edit its prices.")
               : t("pricingManager.scope.chooseGroup", "Choose a group to see and edit its prices.")}
@@ -460,18 +481,18 @@ export function PricingManagerPage() {
             {t("pricingManager.loadingSection", "Loading prices...")}
           </div>
         ) : isPricingManagerDisabled(sectionQuery.error) ? (
-          <div data-testid="pm-disabled" role="status" className="rounded-lg border-[1.5px] border-dashed border-[#E0E0E0] bg-white p-8 text-center text-base text-gray-700">
+          <div data-testid="pm-disabled" role="status" className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-base text-gray-700">
             {t("pricingManager.disabled", "The Pricing Manager is not turned on for your lab yet.")}
           </div>
         ) : sectionQuery.isError ? (
-          <div data-testid="pm-error" role="alert" className="flex flex-col items-center gap-3 rounded-lg border-[1.5px] border-[#E0E0E0] bg-white p-8 text-center text-base">
+          <div data-testid="pm-error" role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-gray-200 bg-white p-8 text-center text-base">
             <p className="text-[#CF0202]">{sectionQuery.error instanceof Error && sectionQuery.error.message ? sectionQuery.error.message : t("pricingManager.error", "Could not load prices.")}</p>
             <Button type="button" variant="outline" onClick={() => sectionQuery.refetch()} data-testid="pm-retry">
               {t("pricingManager.retry", "Try again")}
             </Button>
           </div>
         ) : rows.length === 0 ? (
-          <div data-testid="pm-empty" className="rounded-lg border-[1.5px] border-dashed border-[#E0E0E0] bg-white p-8 text-center text-base text-gray-700">
+          <div data-testid="pm-empty" className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-base text-gray-700">
             {search
               ? t("pricingManager.emptySearch", "No records match \"{{search}}\".", { search })
               : t("pricingManager.empty", "No records in this section have prices to edit.")}

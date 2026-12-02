@@ -51,13 +51,16 @@ const ENTITY_PATHS: Record<string, string> = {
   advanced_field: "/lab-product-library/advance-fields",
 }
 
-export function pmLinkHref(link: string | PmEntityLink | null | undefined, section: PmSectionId): string | null {
+export function pmLinkHref(link: string | PmEntityLink | null | undefined, section: PmSectionId, name?: string | null): string | null {
   if (!link) return null
   if (typeof link === "string") return link
   const entity = String(link.entity ?? "").toLowerCase().replace(/[\s-]+/g, "_")
   const path = ENTITY_PATHS[entity] ?? sectionDef(section)?.pmPath ?? null
   if (!path) return null
-  return entity === "product" ? `${path}?edit=${link.id}` : path
+  // Every Product Management page opens `?edit=<id>`; the name goes into its search box so the record is on the page.
+  const params = new URLSearchParams({ edit: String(link.id) })
+  if (name) params.set("q", name)
+  return `${path}?${params.toString()}`
 }
 
 /** The price type of a field key: `stage_price:310:2` is `stage_price`. */
