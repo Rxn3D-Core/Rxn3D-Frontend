@@ -183,8 +183,20 @@ function sectionResponse(section, q) {
   if (search) rows = rows.filter((r) => `${r.record.name} ${r.record.code ?? ""}`.toLowerCase().includes(search))
   const wantedStatus = q.get("status")
   if (wantedStatus) rows = rows.filter((r) => r.record.status === wantedStatus)
-  const desc = q.get("sort") === "desc"
-  rows.sort((a, b) => a.record.name.localeCompare(b.record.name, undefined, { numeric: true }) * (desc ? -1 : 1))
+  // As the built API: name, code, category, stage_type or price, a leading "-" for descending; asc / desc (older) mean name.
+  const sortRaw = q.get("sort") || ""
+  const desc = sortRaw === "desc" || sortRaw.startsWith("-")
+  const key = ["", "asc", "desc"].includes(sortRaw) ? "name" : sortRaw.replace(/^-/, "")
+  const priceOf = (r) => Number(r.fields.find((f) => f.kind !== "required")?.value ?? 0)
+  const byName = (a, b) => a.record.name.localeCompare(b.record.name, undefined, { numeric: true })
+  const by = {
+    name: byName,
+    code: (a, b) => String(a.record.code ?? "").localeCompare(String(b.record.code ?? "")) || byName(a, b),
+    category: (a, b) => String(a.record.category ?? "").localeCompare(String(b.record.category ?? "")) || byName(a, b),
+    stage_type: (a, b) => String(a.record.stage_type ?? "").localeCompare(String(b.record.stage_type ?? "")) || byName(a, b),
+    price: (a, b) => priceOf(a) - priceOf(b) || byName(a, b),
+  }[key] ?? byName
+  rows.sort((a, b) => by(a, b) * (desc ? -1 : 1))
   const per = Math.min(100, Math.max(1, Number(q.get("per_page") || 25)))
   const total = rows.length
   const last = Math.max(1, Math.ceil(total / per))

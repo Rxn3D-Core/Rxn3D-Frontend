@@ -64,6 +64,46 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     }
   })
 
+  test("every column header sorts: ascending, descending, then back to the default order", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+    const firstRow = () => page.locator('[data-testid="pm-table"] tbody tr[data-testid^="pm-row-"]').first().getAttribute("data-testid")
+
+    const defaultFirst = await firstRow()
+    for (const column of ["name", "code", "category", "stage_type", "price"]) {
+      const head = page.getByTestId(`pm-sort-${column}`)
+      await head.click()
+      await expect(head.locator("xpath=..")).toHaveAttribute("aria-sort", "ascending")
+      const asc = await firstRow()
+      await head.click()
+      await expect(head.locator("xpath=..")).toHaveAttribute("aria-sort", "descending")
+      await expect.poll(firstRow).not.toBe(asc)
+      await head.click()
+      await expect(head.locator("xpath=..")).toHaveAttribute("aria-sort", "none")
+      await expect.poll(firstRow).toBe(defaultFirst)
+    }
+
+    // The other sections sort too: add-ons by name and base price, stages by code.
+    await page.getByTestId("pm-section-addons").click()
+    await expect(page.getByTestId("pm-sort-name")).toBeVisible()
+    await expect(page.getByTestId("pm-sort-price")).toBeVisible()
+    await page.getByTestId("pm-section-stages").click()
+    await expect(page.getByTestId("pm-sort-code")).toBeVisible()
+    await page.getByTestId("pm-section-repeat_stages").click()
+    await expect(page.getByTestId("pm-sort-name")).toBeVisible()
+  })
+
+  test("the entries per page selector sits under the table with the page count", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+    const footer = page.getByTestId("pm-pagination")
+    await expect(footer.getByTestId("pm-per-page")).toBeVisible()
+    await expect(page.getByTestId("pm-filters").getByTestId("pm-per-page")).toHaveCount(0)
+    await expect(footer).toContainText("Showing 1-")
+  })
+
   test("blank and $0.00 look different", async ({ page }) => {
     await resetMock(page)
     await signInLabAdmin(page)
@@ -147,7 +187,7 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     // Undo drops the draft entry.
     await page.getByTestId("pm-price-product_base:5-undo").click()
     await expect(page.getByTestId("pm-price-product_base:5")).toHaveValue("90.00")
-    await expect(page.getByTestId("pm-draft-indicator")).toContainText("No draft changes")
+    await expect(page.getByTestId("pm-draft-indicator")).toHaveCount(0) // hidden when there is nothing to publish
   })
 
   test("explicit zero is saved as 0.00, a blank Lab Default is refused, bad input is refused", async ({ page }) => {

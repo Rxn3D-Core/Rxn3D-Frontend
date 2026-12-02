@@ -108,7 +108,7 @@ test.describe("Pricing Manager FE-3 @ laptop", () => {
     expect(publishes[0].body.mode).toBe("now")
     await page.getByTestId("pm-review-done").click()
     await expect(page.getByTestId("pm-apply-changes")).toHaveCount(0)
-    await expect(page.getByTestId("pm-draft-indicator")).toContainText("No draft changes")
+    await expect(page.getByTestId("pm-draft-indicator")).toHaveCount(0)
     await expect(page.getByTestId("pm-price-product_base:5")).toHaveValue("95.00")
   })
 
@@ -226,7 +226,7 @@ test.describe("Pricing Manager FE-3 @ laptop", () => {
     await signInLabAdmin(page, "view")
     await openPricingManager(page)
     await expect(page.getByTestId("pm-apply-changes")).toHaveCount(0)
-    await expect(page.getByTestId("pm-change-logs-link")).toBeVisible()
+    await expect(page.getByTestId("pm-menu-logs")).toBeVisible()
   })
 
   test("text is at least 16px in the review modal", async ({ page }) => {
@@ -296,7 +296,7 @@ test.describe("Price Change Logs @ laptop", () => {
     await page.getByTestId("pm-publish").click()
     await expect(page.getByTestId("pm-batch-1")).toHaveAttribute("data-status", "applied", { timeout: 20_000 })
     await page.getByTestId("pm-review-done").click()
-    await page.getByTestId("pm-change-logs-link").click()
+    await page.getByTestId("pm-menu-logs").click()
     await expect(page.getByTestId("pm-logs-table")).toBeVisible()
     await expect(page.getByTestId("pm-log-row-3")).toContainText("Standard Bridge")
     await expect(page.getByTestId("pm-log-row-3")).toContainText("$90.00")
