@@ -272,7 +272,7 @@ export function STLFileSelectionModal({
           style={{ display: "none" }}
           onChange={handleFileChange}
           multiple
-          accept=".stl,.ply,.obj,.3mf,.glb,.gltf,.fbx,.dae,.off,.3ds,.3dobject"
+          accept=".stl,.ply,.obj,.3mf,.glb,.gltf,.fbx,.dae,.off,.3ds,.3dobject,.dcm"
           ref={fileInputRef}
         />
       </DialogContent>
