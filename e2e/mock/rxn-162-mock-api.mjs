@@ -34,6 +34,14 @@ function reset() {
     required: clone(seed.required),
     draft: null, // { id, version, entries: Map, updated_at }
     nextDraftId: 1,
+    batches: [],
+    nextBatchId: 1,
+    logs: [
+      // History that survives deleted rows: this product no longer exists in the catalog.
+      { id: 1, published_at: "2026-11-20T18:00:00Z", effective_at: "2026-11-21T08:00:00Z", author_id: 1, author_name: "Olivia Admin", scope_type: "lab", scope_id: 0, scope_name: "Lab Default", field_key: "product_base:99", field_label: "Price", product_id: 99, product_name: "Retired Bridge", old: "80.00", new: "85.00", applied_count: 0, skipped_count: 0, status: "applied" },
+      { id: 2, published_at: "2026-11-25T18:00:00Z", effective_at: "2026-11-26T08:00:00Z", author_id: 2, author_name: "Sam Manager", scope_type: "group", scope_id: 1, scope_name: "Preferred Partners", field_key: "teeth_per_tooth:1", field_label: "Same price per tooth", product_id: 1, product_name: "Single Crown", old: "90.00", new: "85.00", applied_count: 2, skipped_count: 0, status: "applied" },
+    ],
+    nextLogId: 3,
   }
   for (const list of Object.values(seed.sections)) {
     for (const rec of list) for (const f of rec.fields) if (f.kind !== "required") state.lab[f.key] = f.value ?? null
@@ -400,6 +408,165 @@ function routeMore({ res, url, sub, body, m }) {
   return false
 }
 
+// ---------- publish, batches, change logs (FE-3) ----------
+function applyEntry(e, batch) {
+  const kind = e.kind ?? "price"
+  if (kind === "membership") {
+    const officeId = Number(e.field_key.replace("member:", ""))
+    const office = findOffice(officeId)
+    if (!office) return { applied: 0, skipped: 0 }
+    if (e.op === "join") {
+      office.group_id = e.scope_id
+      const g = findGroup(e.scope_id)
+      const own = (state.officeOverrides[officeId] ??= {})
+      for (const k of e.payload?.replace_keys ?? []) if (g && has(g.template, k)) own[k] = g.template[k]
+    }
+    if (e.op === "leave" && office.group_id === e.scope_id) office.group_id = null
+    return { applied: 1, skipped: 0 }
+  }
+  if (kind === "required") {
+    ;(state.required[e.scope_id] ??= {})[e.field_key] = !!e.flag
+    return { applied: 1, skipped: 0 }
+  }
+  if (kind === "repeat") {
+    ;(state.repeat ??= {})[e.field_key] = { mode: e.mode ?? "none", value: e.value ?? null }
+    return { applied: 1, skipped: 0 }
+  }
+  if (e.scope_type === "lab") {
+    if (e.op === "set") state.lab[e.field_key] = money(e.value)
+    const skipped = state.offices.filter((o) => has(state.officeOverrides[o.id], e.field_key)).length
+    return { applied: state.offices.length - skipped, skipped }
+  }
+  if (e.scope_type === "group") {
+    const g = findGroup(e.scope_id)
+    if (g) { if (e.op === "set") g.template[e.field_key] = money(e.value); else delete g.template[e.field_key] }
+    const members = state.offices.filter((o) => o.group_id === e.scope_id)
+    const skipped = members.filter((o) => has(state.officeOverrides[o.id], e.field_key)).length
+    return { applied: members.length - skipped, skipped }
+  }
+  const own = (state.officeOverrides[e.scope_id] ??= {})
+  if (e.op === "set") own[e.field_key] = money(e.value); else delete own[e.field_key]
+  return { applied: 1, skipped: 0 }
+}
+
+function batchOut(b) {
+  return {
+    id: b.id, status: b.status, effective_at: b.effective_at, timezone: b.timezone, entries_count: b.entries.length,
+    offices_total: b.offices_total, offices_done: b.offices_done, offices_failed: b.offices_failed, last_error: b.last_error ?? null,
+    published_at: b.published_at, published_by: "Olivia Admin",
+  }
+}
+
+function runBatch(b) {
+  const review = b.review
+  b.review = review
+  for (const e of b.entries) {
+    const r = applyEntry(e)
+    const def = defByKey(e.field_key)
+    const rv = review.find((x) => x.field_key === e.field_key && x.scope_type === e.scope_type && x.scope_id === e.scope_id)
+    state.logs.push({
+      id: state.nextLogId++, published_at: b.published_at, effective_at: b.effective_at ?? b.published_at, author_id: 1, author_name: "Olivia Admin",
+      scope_type: e.scope_type, scope_id: e.scope_id, scope_name: scopeName(e.scope_type, e.scope_id), field_key: e.field_key,
+      field_label: (e.kind === "membership" ? `${e.op === "join" ? "Added to" : "Removed from"} group` : def?.label ?? e.field_key),
+      product_id: def?.record?.id ?? null, product_name: def?.record?.name ?? null,
+      old: rv?.old ?? null, new: e.op === "set" ? money(e.value) : rv?.new ?? null, applied_count: r.applied, skipped_count: r.skipped, status: "applied",
+    })
+  }
+}
+
+function tickBatch(b) {
+  if (b.status === "queued") { b.status = "applying"; b.offices_done = Math.floor(b.offices_total / 2); return }
+  if (b.status === "applying") {
+    if (scenario.publish === "partial" && !b.retried) { b.status = "partial"; b.offices_done = b.offices_total - 1; b.offices_failed = 1; b.last_error = "Office 104: lock timeout"; runBatch(b); return }
+    b.status = "applied"; b.offices_done = b.offices_total; runBatch(b)
+  }
+}
+
+function routeFe3({ res, url, sub, body, m }) {
+  if (m === "POST" && sub === "/draft/discard") { state.draft = null; ok(res, null); return true }
+  if (m === "POST" && sub === "/draft/publish") {
+    const d = state.draft
+    if (scenario.publish === "fail") { send(res, 422, { success: false, message: "Publishing is blocked in this scenario.", error: "validation_failed", errors: { mode: ["Blocked"] } }); return true }
+    const existing = state.batches.find((b) => b.idempotency_key && b.idempotency_key === body?.idempotency_key)
+    if (existing) { send(res, 202, { success: true, message: "queued", data: { batch: batchOut(existing) } }); return true }
+    if (!d || d.entries.size === 0) { send(res, 409, { success: false, message: "There is no draft to publish.", error: "batch_not_editable" }); return true }
+    if (body?.mode === "schedule" && !(Date.parse(body.effective_at) > Date.now())) { send(res, 422, { success: false, message: "The effective time must be in the future.", error: "validation_failed", errors: { effective_at: ["The effective time must be in the future."] } }); return true }
+    const entries = [...d.entries.values()]
+    const review = reviewData().entries
+    const officeIds = new Set()
+    for (const e of entries) {
+      if (e.scope_type === "office") officeIds.add(e.scope_id)
+      if (e.scope_type === "group") state.offices.filter((o) => o.group_id === e.scope_id).forEach((o) => officeIds.add(o.id))
+      if (e.scope_type === "lab") state.offices.forEach((o) => officeIds.add(o.id))
+    }
+    const b = {
+      id: state.nextBatchId++, status: body.mode === "schedule" ? "scheduled" : "queued", effective_at: body.mode === "schedule" ? body.effective_at : null, timezone: body.timezone ?? null,
+      entries, review, offices_total: officeIds.size, offices_done: 0, offices_failed: 0, published_at: new Date().toISOString(), idempotency_key: body.idempotency_key,
+    }
+    state.batches.push(b)
+    state.draft = null // publishing removes the draft
+    send(res, 202, { success: true, message: "queued", data: { batch: batchOut(b) } })
+    return true
+  }
+  if (m === "GET" && sub === "/batches") {
+    const wanted = url.searchParams.get("status")
+    ok(res, state.batches.filter((b) => !wanted || wanted.split(",").includes(b.status)).map(batchOut).reverse())
+    return true
+  }
+  const one = /^\/batches\/(\d+)(?:\/(cancel|reschedule|retry))?$/.exec(sub)
+  if (one) {
+    const b = state.batches.find((x) => x.id === Number(one[1]))
+    if (!b) { send(res, 404, { success: false, message: "Batch not found" }); return true }
+    if (m === "GET" && !one[2]) { tickBatch(b); ok(res, batchOut(b)); return true }
+    if (m === "POST" && one[2] === "cancel") {
+      if (b.status !== "scheduled") { send(res, 409, { success: false, message: "Only a scheduled batch can be cancelled.", error: "batch_not_editable" }); return true }
+      // Entries go back into the open draft (a newer draft entry wins).
+      const d = ensureDraft()
+      for (const e of b.entries) if (!d.entries.has(entryKey(e.scope_type, e.scope_id, e.field_key))) d.entries.set(entryKey(e.scope_type, e.scope_id, e.field_key), e)
+      d.version += 1
+      b.status = "cancelled"
+      ok(res, batchOut(b)); return true
+    }
+    if (m === "POST" && one[2] === "reschedule") {
+      if (b.status !== "scheduled") { send(res, 409, { success: false, message: "Only a scheduled batch can be rescheduled.", error: "batch_not_editable" }); return true }
+      if (!(Date.parse(body?.effective_at) > Date.now())) { send(res, 422, { success: false, message: "The effective time must be in the future.", error: "validation_failed", errors: { effective_at: ["The effective time must be in the future."] } }); return true }
+      b.effective_at = body.effective_at
+      ok(res, batchOut(b)); return true
+    }
+    if (m === "POST" && one[2] === "retry") {
+      b.retried = true; b.status = "applying"; b.offices_failed = 0; b.last_error = null
+      tickBatch(b); ok(res, batchOut(b)); return true
+    }
+  }
+  if (m === "GET" && sub === "/change-logs") {
+    const q = (k) => url.searchParams.get(k)
+    let rows = [...state.logs]
+    if (q("scope_type")) rows = rows.filter((r) => r.scope_type === q("scope_type") && (!q("scope_id") || r.scope_id === Number(q("scope_id"))))
+    if (q("product_id")) rows = rows.filter((r) => r.product_id === Number(q("product_id")))
+    if (q("author_id")) rows = rows.filter((r) => r.author_id === Number(q("author_id")))
+    if (q("from")) rows = rows.filter((r) => r.published_at.slice(0, 10) >= q("from"))
+    if (q("to")) rows = rows.filter((r) => r.published_at.slice(0, 10) <= q("to"))
+    if (q("q")) rows = rows.filter((r) => `${r.field_label} ${r.product_name} ${r.scope_name} ${r.author_name}`.toLowerCase().includes(q("q").toLowerCase()))
+    rows.sort((a, b) => b.published_at.localeCompare(a.published_at) || b.id - a.id)
+    const per = 20, page = Number(q("page") || 1), total = rows.length, last = Math.max(1, Math.ceil(total / per))
+    send(res, 200, { success: true, message: "ok", data: rows.slice((page - 1) * per, page * per), pagination: { total, per_page: per, current_page: page, last_page: last, from: total ? (page - 1) * per + 1 : null, to: Math.min(page * per, total) } })
+    return true
+  }
+  const loc = /^\/change-logs\/(\d+)\/locate$/.exec(sub)
+  if (loc && m === "GET") {
+    const row = state.logs.find((r) => r.id === Number(loc[1]))
+    if (!row) { send(res, 404, { success: false, message: "Log not found" }); return true }
+    const found = Object.entries(seed.sections).flatMap(([section, list]) => list.map((rec) => ({ section, rec }))).find(({ rec }) => rec.fields.some((f) => f.key === row.field_key))
+    if (!found || row.scope_type === "membership") { ok(res, { fallback: true, snapshot: row }); return true }
+    const def = found.rec.fields.find((f) => f.key === row.field_key)
+    const sorted = [...seed.sections[found.section]].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    const page = Math.floor(sorted.findIndex((r) => r.id === found.rec.id) / 25) + 1
+    ok(res, { section: found.section, record_id: found.rec.id, tab: def.tab ?? null, page, scope_type: row.scope_type, scope_id: row.scope_id })
+    return true
+  }
+  return false
+}
+
 // ---------- routing ----------
 const PERMS = {
   edit: ["access_product_management", "view_product", "update_product", "view_users"],
@@ -426,6 +593,16 @@ http
       if (p === "/__mock/reset") { reset(); return send(res, 200, {}) }
       if (p === "/__mock/scenario") { scenario = { ...scenario, ...body }; return send(res, 200, scenario) }
       if (p === "/__mock/requests") return send(res, 200, requests)
+      if (p === "/__mock/mark-stale") {
+        // Simulates another admin changing the price after this draft entry was made.
+        for (const e of state.draft?.entries.values() ?? []) if (e.field_key === body?.field_key) e.stale = true
+        return send(res, 200, {})
+      }
+      if (p === "/__mock/run-scheduled") {
+        // Stands in for the per-minute scheduler: moves every scheduled batch to queued.
+        for (const b of state.batches) if (b.status === "scheduled") b.status = "queued"
+        return send(res, 200, state.batches.map(batchOut))
+      }
       if (p === "/__mock/state") return send(res, 200, { ...state, draft: state.draft ? { ...state.draft, entries: [...state.draft.entries.values()] } : null })
 
       if (m === "POST" && p === "/set-customer-id") return ok(res, { customer_id: body?.customer_id })
@@ -452,7 +629,7 @@ http
         if (m === "PUT" && sub === "/draft/entries") return ok(res, putEntries(body))
         if (m === "POST" && sub === "/draft/entries/remove") return ok(res, removeEntries(body))
         if (m === "POST" && sub === "/draft/bulk-adjust") return ok(res, bulkAdjust(body))
-        const routed = routeMore({ res, url, sub, body, m })
+        const routed = routeMore({ res, url, sub, body, m }) || routeFe3({ res, url, sub, body, m })
         if (routed) return
         return send(res, 404, { success: false, message: `No mock for ${m} ${sub}` })
       }

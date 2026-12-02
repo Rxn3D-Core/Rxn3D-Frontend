@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { PmModal } from "@/components/pricing-manager/pm-modal"
 import { useJoinPreview, useLeavePreview } from "@/hooks/use-pricing-manager"
-import { formatMoney } from "@/lib/pricing-manager/money"
 import { PricingManagerApiError } from "@/services/pricing-manager-service"
-import type { PmMoney, PmRepeatMode } from "@/types/pricing-manager"
+import { amountText } from "@/lib/pricing-manager/format"
 import type { PmJoinPreview, PmLeavePreview } from "@/types/pricing-manager"
 
 export type MembershipAction =
@@ -26,16 +25,6 @@ interface MembershipPreviewModalProps {
 
 const label = (field: { label: string; record_name?: string | null }) =>
   field.record_name ? `${field.record_name} · ${field.label}` : field.label
-
-type T = (key: string, fallback: string, options?: Record<string, unknown>) => string
-
-/** A price or, for a repeat-stage rule, "50% of stage price". Blank is "Not set", never $0.00. */
-function amountText(t: T, value: PmMoney, mode?: PmRepeatMode | null): string {
-  if (mode === "none") return t("pricingManager.repeat.noCharge", "No charge")
-  if (mode === "full") return t("pricingManager.repeat.full", "Full stage price")
-  if (mode === "percent") return value === null ? t("pricingManager.repeat.setPercent", "Set percentage") : t("pricingManager.repeat.percentOf", "{{value}}% of stage price", { value: Number(value) })
-  return formatMoney(value) || t("pricingManager.price.notSet", "Not set")
-}
 
 /**
  * Join/Leave preview (design doc C5). Join: lists the office prices a group price would replace, how many
@@ -109,10 +98,10 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
       description={t("pricingManager.membership.draftNote", "This is added to your draft. Prices change only when you publish.")}
       footer={
         <>
-          <Button type="button" variant="secondary" onClick={onClose} data-testid={`pm-${action.mode}-cancel`}>
+          <Button className="text-base" type="button" variant="secondary" onClick={onClose} data-testid={`pm-${action.mode}-cancel`}>
             {t("pricingManager.common.cancel", "Cancel")}
           </Button>
-          <Button type="button" disabled={!ready || saving} onClick={confirm} data-testid={`pm-${action.mode}-confirm`}>
+          <Button className="text-base" type="button" disabled={!ready || saving} onClick={confirm} data-testid={`pm-${action.mode}-confirm`}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
             {t("pricingManager.membership.addToDraft", "Add to draft")}
           </Button>

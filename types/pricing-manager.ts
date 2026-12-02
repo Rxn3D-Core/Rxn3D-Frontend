@@ -293,3 +293,69 @@ export interface PmReview {
   entries: PmReviewEntry[]
   totals: { entries: number; affected_offices: number; skipped_offices: number }
 }
+
+// ---------------------------------------------------------------------------
+// Publish, schedule, batches and price change logs (RXN-171, E endpoints 11-16)
+// ---------------------------------------------------------------------------
+
+export type PmBatchStatus = "draft" | "scheduled" | "queued" | "applying" | "applied" | "partial" | "failed" | "cancelled"
+
+export interface PmBatch {
+  id: number
+  status: PmBatchStatus
+  /** ISO 8601 with offset; set for a scheduled batch. */
+  effective_at: string | null
+  timezone?: string | null
+  entries_count: number
+  offices_total: number
+  offices_done: number
+  offices_failed: number
+  last_error: string | null
+  published_at?: string | null
+  published_by?: string | null
+}
+
+export interface PmPublishRequest {
+  mode: "now" | "schedule"
+  /** For a schedule: the chosen wall time as ISO 8601 with the lab's offset. */
+  effective_at?: string
+  timezone?: string
+  /** Sent so a double click creates one batch. */
+  idempotency_key: string
+}
+
+export interface PmChangeLog {
+  id: number
+  published_at: string
+  effective_at: string | null
+  author_id?: number | null
+  author_name: string
+  scope_type: PmScopeType
+  scope_id: number
+  scope_name: string
+  field_key: string
+  field_label: string
+  product_id?: number | null
+  product_name?: string | null
+  old: PmMoney
+  new: PmMoney
+  applied_count: number
+  skipped_count: number
+  status: "scheduled" | "applied" | "skipped" | "failed"
+}
+
+export interface PmChangeLogQuery {
+  scope_type?: PmScopeType
+  scope_id?: number
+  product_id?: number
+  author_id?: number
+  q?: string
+  from?: string
+  to?: string
+  page?: number
+}
+
+/** E endpoint 16. `fallback` is sent when the row no longer exists; `snapshot` is the saved log row. */
+export type PmLocateResult =
+  | { fallback?: false; section: PmSectionId; record_id: number; tab: string | null; page: number; scope_type: PmScopeType; scope_id: number }
+  | { fallback: true; snapshot: PmChangeLog }

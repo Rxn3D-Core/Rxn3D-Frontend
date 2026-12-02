@@ -112,10 +112,10 @@ export function BulkAdjustModal({ open, onOpenChange, scope, rows, hiddenTabs, o
       })}
       footer={
         <>
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} data-testid="pm-bulk-cancel">
+          <Button className="text-base" type="button" variant="secondary" onClick={() => onOpenChange(false)} data-testid="pm-bulk-cancel">
             {t("pricingManager.common.cancel", "Cancel")}
           </Button>
-          <Button type="button" variant="outline" disabled={!canRun || adjust.isPending} onClick={runPreview} data-testid="pm-bulk-preview">
+          <Button className="text-base" type="button" variant="outline" disabled={!canRun || adjust.isPending} onClick={runPreview} data-testid="pm-bulk-preview">
             {adjust.isPending && !result ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
             {t("pricingManager.bulk.preview", "Preview")}
           </Button>

@@ -13,7 +13,13 @@ import { normalizeMoney } from "@/lib/pricing-manager/money"
 import { appendCustomerIdQuery } from "@/lib/customer-scope"
 import type {
   PmBulkAdjustRequest,
+  PmBatch,
   PmBulkAdjustResult,
+  PmChangeLog,
+  PmChangeLogQuery,
+  PmLocateResult,
+  PmPagination,
+  PmPublishRequest,
   PmDraftEntryInput,
   PmDraftEntryKey,
   PmDraftSummary,
@@ -213,5 +219,74 @@ export async function getRequiredAddons(officeId: number): Promise<Array<{ produ
 /** Endpoint 10: the whole draft across scopes. */
 export async function getReview(): Promise<PmReview> {
   const res = await request<PmEnvelope<PmReview>>("/draft/review")
+  return res.data
+}
+
+// ---------------------------------------------------------------------------
+// Review, publish, batches and change logs (RXN-171)
+// ---------------------------------------------------------------------------
+
+/** Endpoint 11: delete the whole draft. The caller confirms first. */
+export async function discardDraft(): Promise<void> {
+  await request<PmEnvelope<unknown>>("/draft/discard", json("POST"))
+}
+
+/** Endpoint 12: publish now or schedule. Answers 202 with the batch; the idempotency key makes a double click safe. */
+export async function publishDraft(body: PmPublishRequest): Promise<PmBatch> {
+  const res = await request<PmEnvelope<{ batch: PmBatch }>>("/draft/publish", {
+    method: "POST",
+    headers: { "Idempotency-Key": body.idempotency_key },
+    body: JSON.stringify(body),
+  })
+  return res.data.batch
+}
+
+/** Endpoint 13. `status` may be a comma separated list. */
+export async function listBatches(status?: string): Promise<PmBatch[]> {
+  const res = await request<PmEnvelope<PmBatch[]>>(`/batches${status ? `?status=${encodeURIComponent(status)}` : ""}`)
+  return res.data ?? []
+}
+
+export async function getBatch(id: number): Promise<PmBatch> {
+  const res = await request<PmEnvelope<PmBatch>>(`/batches/${id}`)
+  return res.data
+}
+
+/** Endpoint 14: cancel or reschedule a scheduled batch, retry the failed offices of a partial one. */
+export async function cancelBatch(id: number): Promise<PmBatch> {
+  const res = await request<PmEnvelope<PmBatch>>(`/batches/${id}/cancel`, json("POST"))
+  return res.data
+}
+
+export async function rescheduleBatch(id: number, effectiveAt: string, timezone?: string): Promise<PmBatch> {
+  const res = await request<PmEnvelope<PmBatch>>(`/batches/${id}/reschedule`, json("POST", { effective_at: effectiveAt, timezone }))
+  return res.data
+}
+
+export async function retryBatch(id: number): Promise<PmBatch> {
+  const res = await request<PmEnvelope<PmBatch>>(`/batches/${id}/retry`, json("POST"))
+  return res.data
+}
+
+export function buildChangeLogQueryString(query: PmChangeLogQuery): string {
+  const params = new URLSearchParams()
+  if (query.scope_type) params.set("scope_type", query.scope_type)
+  if (query.scope_id !== undefined) params.set("scope_id", String(query.scope_id))
+  if (query.product_id !== undefined) params.set("product_id", String(query.product_id))
+  if (query.author_id !== undefined) params.set("author_id", String(query.author_id))
+  for (const key of ["q", "from", "to"] as const) if (query[key]) params.set(key, query[key] as string)
+  params.set("page", String(query.page ?? 1))
+  return params.toString()
+}
+
+/** Endpoint 15: audit log, newest first. */
+export async function getChangeLogs(query: PmChangeLogQuery): Promise<{ data: PmChangeLog[]; pagination?: PmPagination }> {
+  const res = await request<PmEnvelope<PmChangeLog[]>>(`/change-logs?${buildChangeLogQueryString(query)}`)
+  return { data: res.data ?? [], pagination: res.pagination }
+}
+
+/** Endpoint 16: where a log entry lives now, or `{ fallback: true, snapshot }` when the row no longer exists. */
+export async function locateChangeLog(id: number): Promise<PmLocateResult> {
+  const res = await request<PmEnvelope<PmLocateResult>>(`/change-logs/${id}/locate`)
   return res.data
 }

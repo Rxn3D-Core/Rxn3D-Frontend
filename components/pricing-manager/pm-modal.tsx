@@ -64,7 +64,7 @@ export function PmModal({ open, onOpenChange, title, description, testId, footer
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-auto px-5 py-4 text-base">{children}</div>
-        {footer ? <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E0E0E0] px-5 py-3">{footer}</div> : null}
+        {footer ? <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E0E0E0] px-5 py-3 [&_button]:text-base">{footer}</div> : null}
       </DialogContent>
     </Dialog>
   )

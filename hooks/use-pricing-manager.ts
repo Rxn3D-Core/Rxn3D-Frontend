@@ -1,11 +1,21 @@
 "use client"
 
+import { useEffect } from "react"
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { FRESH_LIST_QUERY_OPTIONS } from "@/lib/cache/frontend-list-cache"
 import { getActiveCustomerId } from "@/lib/customer-scope"
 import { patchFieldDraft } from "@/lib/pricing-manager/fields"
 import {
   bulkAdjust,
+  cancelBatch,
+  discardDraft,
+  getBatch,
+  getChangeLogs,
+  listBatches,
+  locateChangeLog,
+  publishDraft,
+  rescheduleBatch,
+  retryBatch,
   createGroup,
   deleteGroup,
   getDraft,
@@ -23,7 +33,10 @@ import {
   saveDraftEntries,
 } from "@/services/pricing-manager-service"
 import type {
+  PmBatch,
   PmBulkAdjustRequest,
+  PmChangeLogQuery,
+  PmPublishRequest,
   PmDraftEntryInput,
   PmDraftEntryKey,
   PmDraftOverlay,
@@ -53,6 +66,9 @@ export const pricingKeys = {
   members: (customerId: string | null, groupId: number, q: string) =>
     [PRICING_MANAGER_KEY, customerId, "members", groupId, q] as const,
   review: (customerId: string | null) => [PRICING_MANAGER_KEY, customerId, "review"] as const,
+  batches: (customerId: string | null) => [PRICING_MANAGER_KEY, customerId, "batches"] as const,
+  batch: (customerId: string | null, id: number) => [PRICING_MANAGER_KEY, customerId, "batch", id] as const,
+  logs: (customerId: string | null, query: PmChangeLogQuery) => [PRICING_MANAGER_KEY, customerId, "logs", query] as const,
   required: (customerId: string | null, officeId: number) => [PRICING_MANAGER_KEY, customerId, "required", officeId] as const,
 }
 
@@ -242,4 +258,88 @@ export function useRequiredAddons(officeId: number | null, enabled = true) {
     retry: false,
     enabled: enabled && officeId !== null,
   })
+}
+
+const ACTIVE_BATCH_STATUSES = "scheduled,queued,applying,partial,failed"
+
+/** Batches that are not finished (or finished with a problem). Not polled: refreshed when the draft or a batch changes. */
+export function usePricingBatches(enabled = true) {
+  const customerId = getActiveCustomerId()
+  return useQuery({
+    queryKey: pricingKeys.batches(customerId),
+    queryFn: () => listBatches(ACTIVE_BATCH_STATUSES),
+    ...FRESH_LIST_QUERY_OPTIONS,
+    retry: retryUnlessClientError,
+    enabled,
+  })
+}
+
+const TERMINAL: PmBatch["status"][] = ["applied", "partial", "failed", "cancelled", "scheduled"]
+
+/** Progress of one batch: refetched every 2 seconds while it is queued or applying, then it stops. */
+export function usePricingBatch(id: number | null, enabled = true) {
+  const queryClient = useQueryClient()
+  const customerId = getActiveCustomerId()
+  const query = useQuery({
+    queryKey: pricingKeys.batch(customerId, id ?? 0),
+    queryFn: () => getBatch(id as number),
+    ...FRESH_LIST_QUERY_OPTIONS,
+    retry: retryUnlessClientError,
+    enabled: enabled && id !== null,
+    refetchInterval: (q) => {
+      const status = q.state.data?.status
+      return status && TERMINAL.includes(status) ? false : 2000
+    },
+  })
+  // When prices were written (fully or partly), every price list must show them.
+  const status = query.data?.status
+  useEffect(() => {
+    if (status === "applied" || status === "partial") void queryClient.invalidateQueries({ queryKey: [PRICING_MANAGER_KEY, customerId] })
+  }, [status, queryClient, customerId])
+  return query
+}
+
+function useRefreshAll() {
+  const queryClient = useQueryClient()
+  const customerId = getActiveCustomerId()
+  return () => void queryClient.invalidateQueries({ queryKey: pricingKeys.all(customerId) })
+}
+
+/** Publishing removes the draft: every list and the draft indicator are refreshed. */
+export function usePublishDraft() {
+  const refresh = useRefreshAll()
+  return useMutation({ mutationFn: (body: PmPublishRequest) => publishDraft(body), onSuccess: refresh })
+}
+
+export function useDiscardDraft() {
+  const refresh = useRefreshAll()
+  return useMutation({ mutationFn: () => discardDraft(), onSuccess: refresh })
+}
+
+export function useBatchActions() {
+  const refresh = useRefreshAll()
+  return {
+    cancel: useMutation({ mutationFn: (id: number) => cancelBatch(id), onSuccess: refresh }),
+    reschedule: useMutation({
+      mutationFn: ({ id, effectiveAt, timezone }: { id: number; effectiveAt: string; timezone?: string }) => rescheduleBatch(id, effectiveAt, timezone),
+      onSuccess: refresh,
+    }),
+    retry: useMutation({ mutationFn: (id: number) => retryBatch(id), onSuccess: refresh }),
+  }
+}
+
+export function useChangeLogs(query: PmChangeLogQuery, enabled = true) {
+  const customerId = getActiveCustomerId()
+  return useQuery({
+    queryKey: pricingKeys.logs(customerId, query),
+    queryFn: () => getChangeLogs(query),
+    ...FRESH_LIST_QUERY_OPTIONS,
+    placeholderData: keepPreviousData,
+    retry: retryUnlessClientError,
+    enabled,
+  })
+}
+
+export function useLocateChangeLog() {
+  return useMutation({ mutationFn: (id: number) => locateChangeLog(id) })
 }
