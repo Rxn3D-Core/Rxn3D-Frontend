@@ -124,7 +124,7 @@ export function PriceInput({
             }
           }}
           className={cn(
-            "h-11 w-32 rounded-lg border-[1.5px] bg-white px-3 text-right text-base tabular-nums text-gray-900 transition-colors duration-200 placeholder:italic placeholder:text-gray-400 focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]",
+            "h-9 w-32 rounded-md border bg-white px-3 text-right text-base tabular-nums text-gray-900 transition-colors duration-200 placeholder:italic placeholder:text-gray-400 focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]",
             view.state === "blank" ? "border-dashed border-[#BDBDBD] bg-gray-50" : "border-solid border-[#E0E0E0]",
             view.drafted && "border-[#FF9900] bg-[#FFF8EC]",
             error && "border-[#CF0202]",
@@ -155,7 +155,7 @@ export function PriceInput({
             type="button"
             data-testid={`${idBase}-undo`}
             onClick={() => onUndoDraft(field)}
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-1 text-base text-[#1162A8] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+            className="inline-flex min-h-[28px] items-center gap-1 rounded-md px-1 text-base text-[#1162A8] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
           >
             <Undo2 className="h-4 w-4" aria-hidden="true" />
             {t("pricingManager.price.undoDraft", "Undo")}
@@ -166,7 +166,7 @@ export function PriceInput({
             type="button"
             data-testid={`${idBase}-clear-override`}
             onClick={() => onClearOverride(field)}
-            className="inline-flex min-h-[32px] items-center rounded-md px-1 text-base text-[#1162A8] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+            className="inline-flex min-h-[28px] items-center rounded-md px-1 text-base text-[#1162A8] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
           >
             {t("pricingManager.price.clearOverride", "Clear Override")}
           </button>

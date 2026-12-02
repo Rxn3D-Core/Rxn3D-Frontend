@@ -123,14 +123,11 @@ test.describe("Repeat Stages @ laptop", () => {
     expect(entry).toMatchObject({ scope_id: 1, field_key: "repeat:1:later", mode: "none" })
   })
 
-  test("hidden in the product invoice view; view-only users cannot edit", async ({ page }) => {
+  test("view-only users cannot edit", async ({ page }) => {
     await resetMock(page)
     await signInLabAdmin(page)
     await openPricingManager(page)
     await expect(page.getByTestId("pm-section-repeat_stages")).toBeVisible()
-    await page.getByTestId("pm-invoice-mode-product").click()
-    await expect(page.getByTestId("pm-section-repeat_stages")).toHaveCount(0)
-    await page.getByTestId("pm-invoice-mode-stage").click() // the choice is remembered in the browser
 
     await resetMock(page, { access: "view" })
     await signInLabAdmin(page, "view")

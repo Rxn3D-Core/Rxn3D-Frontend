@@ -26,6 +26,8 @@ import {
 import { normalizeAdvanceFieldChargeScopeForSubmit } from "@/lib/advance-field-charge-scope"
 import { LoadingDots } from "@/components/ui/loading-dots"
 import { TableNameWithImage } from "@/components/product-management/table-image-preview"
+import { ManagePriceButton } from "@/components/pricing-manager/manage-price-button"
+import { useOpenRecordFromUrl } from "@/hooks/use-open-record-from-url"
 
 export default function FieldsPage() {
   const { t } = useTranslation()
@@ -170,10 +172,12 @@ export default function FieldsPage() {
     }
   }
 
+  useOpenRecordFromUrl({ items: fieldsData, setSearch: setSearchQuery, open: (item) => handleEdit(item as AdvanceField) as never })
+
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
       {/* Page Title */}
-      <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-200 bg-gray-50/50">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-[#1162a8] rounded-lg">
             <Settings2 className="h-5 w-5 text-white" />
@@ -187,6 +191,21 @@ export default function FieldsPage() {
             </p>
           </div>
         </div>
+            <Button
+              onClick={() => setIsAddFieldModalOpen(true)}
+              className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              {t("advanceMode.fields.addFields", "Add fields")}
+            </Button>
+            <Button
+              onClick={() => setLinkProductModal({ isOpen: true, field: null })}
+              className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
+            >
+              <LinkIcon className="h-4 w-4 mr-2" />
+              {t("advanceMode.fields.linkProduct", "Link Product")}
+            </Button>
+        <ManagePriceButton section="advanced_fields" />
       </div>
 
       {/* Header Section */}
@@ -213,20 +232,6 @@ export default function FieldsPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 items-center">
-            <Button
-              onClick={() => setIsAddFieldModalOpen(true)}
-              className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t("advanceMode.fields.addFields", "Add fields")}
-            </Button>
-            <Button
-              onClick={() => setLinkProductModal({ isOpen: true, field: null })}
-              className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
-            >
-              <LinkIcon className="h-4 w-4 mr-2" />
-              {t("advanceMode.fields.linkProduct", "Link Product")}
-            </Button>
 
             <div className="relative w-full sm:w-auto">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />

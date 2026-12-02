@@ -20,9 +20,9 @@ export function ApplyChangesButton({ count, onClick }: ApplyChangesButtonProps) 
       type="button"
       onClick={onClick}
       data-testid="pm-apply-changes"
-      className="fixed bottom-6 right-6 z-40 inline-flex min-h-[56px] items-center gap-3 rounded-full bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] px-6 text-base font-semibold text-white shadow-lg transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1162A8]/40"
+      className="fixed bottom-6 right-6 z-40 inline-flex min-h-[48px] items-center gap-3 rounded-full bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] px-5 text-base font-semibold text-white shadow-lg transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1162A8]/40"
     >
-      <ClipboardCheck className="h-6 w-6" aria-hidden="true" />
+      <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
       {t("pricingManager.apply.button", "Apply changes")}
       <span className="rounded-full bg-white/25 px-2.5 py-0.5" data-testid="pm-apply-count">
         {count}

@@ -17,6 +17,8 @@ import {
   rescheduleBatch,
   retryBatch,
   createGroup,
+  joinGroup,
+  leaveGroup,
   deleteGroup,
   getDraft,
   getGroupMembers,
@@ -224,6 +226,20 @@ export function useGroupMutations() {
     create: useMutation({ mutationFn: (name: string) => createGroup(name), onSuccess: refresh }),
     rename: useMutation({ mutationFn: ({ id, name }: { id: number; name: string }) => renameGroup(id, name), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (id: number) => deleteGroup(id), onSuccess: refresh }),
+  }
+}
+
+/** Join and leave apply at once; every price on screen can change, so everything cached is refreshed. */
+export function useMembershipMutations() {
+  const queryClient = useQueryClient()
+  const customerId = getActiveCustomerId()
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: pricingKeys.all(customerId) })
+  return {
+    join: useMutation({
+      mutationFn: ({ groupId, officeId, replaceKeys }: { groupId: number; officeId: number; replaceKeys: string[] }) => joinGroup(groupId, officeId, replaceKeys),
+      onSuccess: refresh,
+    }),
+    leave: useMutation({ mutationFn: ({ groupId, officeId }: { groupId: number; officeId: number }) => leaveGroup(groupId, officeId), onSuccess: refresh }),
   }
 }
 

@@ -36,6 +36,25 @@ interface SectionTableProps {
   highlightRecordId?: number | null
 }
 
+/** The field that is the record's own base price, per section (Product Management keeps one price on the record itself). */
+const BASE_PREFIX: Partial<Record<PmSectionId, string>> = {
+  addons: "addon_base:",
+  stages: "stage_base:",
+  materials: "material_base:",
+  advanced_fields: "adv_field:",
+}
+
+const RECORD_LABEL: Record<PmSectionId, string> = {
+  products: "Product",
+  addons: "Add-on",
+  stages: "Stage",
+  repeat_stages: "Stage",
+  materials: "Material",
+  abutments: "Abutment type",
+  implants: "Implant system",
+  advanced_fields: "Advanced field",
+}
+
 function ariaSort(sort: string, column: string): "ascending" | "descending" | "none" {
   if (sort === column) return "ascending"
   if (sort === `-${column}`) return "descending"
@@ -68,21 +87,25 @@ export function SectionTable({
   const { t } = useTranslation()
   const sourceLabel = useSourceLabel()
   const showSource = scope.type !== "lab"
-  // The built API does not resolve categories yet (E addendum 3): hide the column when no row has one.
-  const showCategory = rows.some((r) => !!r.record.category || !!r.record.subcategory)
-  const columns = 3 + (showCategory ? 1 : 0) + (showSource ? 1 : 0) + (canEdit ? 1 : 0)
+  const showStageType = section === "products"
+  const basePrefix = BASE_PREFIX[section]
+  const showBase = !!basePrefix
+  // Category data exists for products and add-ons only; stages, materials, abutments, implants and advanced fields have none.
+  const showCategory = section === "products" || section === "addons"
+  // Prototype columns: Name, eye, Category / System, Code / Options, Stage type (products), Effective price, Source, expand.
+  const columns = 5 + (showCategory ? 1 : 0) + (showBase ? 1 : 0) + (showStageType ? 1 : 0) + (showSource ? 1 : 0) + (canEdit ? 1 : 0)
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.record.id))
 
   const sortHead = (column: "name", label: string) => {
     const state = ariaSort(sort, column)
     const Icon = state === "ascending" ? ArrowUp : state === "descending" ? ArrowDown : ArrowUpDown
     return (
-      <th aria-sort={state} className="px-4 py-3 text-left font-semibold">
+      <th aria-sort={state} className="px-3 py-3 text-left font-semibold">
         <button
           type="button"
           data-testid={`pm-sort-${column}`}
           onClick={() => onSort(column)}
-          className="-mx-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-base hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+          className="-mx-1 inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-1 text-base hover:text-[#1162a8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
         >
           {label}
           <Icon className={cn("h-4 w-4", state === "none" ? "text-gray-300" : "text-[#1162A8]")} aria-hidden="true" />
@@ -92,36 +115,48 @@ export function SectionTable({
   }
 
   return (
-    <div className="rounded-lg border-[1.5px] border-[#E0E0E0] bg-white" aria-busy={isFetching}>
+    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm" aria-busy={isFetching}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] text-base" data-testid="pm-table">
           <thead>
-            <tr className="border-b border-[#E0E0E0] bg-gray-50 text-gray-700">
+            <tr className="border-b border-gray-200 bg-[#F2F2F2] text-gray-900">
               {canEdit ? (
-                <th className="w-12 px-4 py-3">
+                <th className="w-10 py-3 pl-4">
                   <Checkbox
                     checked={allSelected}
                     onCheckedChange={(v) => onToggleAll(v === true)}
                     aria-label={t("pricingManager.table.selectAll", "Select all rows on this page")}
                     data-testid="pm-select-all"
-                    className="h-5 w-5"
+                    className="h-4 w-4 border-gray-300 data-[state=checked]:border-[#1162a8] data-[state=checked]:bg-[#1162a8]"
                   />
                 </th>
               ) : null}
-              {sortHead("name", t("pricingManager.table.record", "Name"))}
-              {showCategory ? <th className="px-4 py-3 text-left font-semibold">{t("pricingManager.table.category", "Category")}</th> : null}
-              <th className="px-4 py-3 text-left font-semibold">{t("pricingManager.table.effectivePrice", "Effective price")}</th>
-              {showSource ? <th className="px-4 py-3 text-left font-semibold">{t("pricingManager.table.source", "Source")}</th> : null}
-              <th className="w-28 px-4 py-3 text-right">
+              {sortHead("name", t(`pricingManager.table.record.${section}`, RECORD_LABEL[section]))}
+              <th className="w-8 px-1 py-3">
+                <span className="sr-only">{t("pricingManager.table.openInPmShort", "Open in Product Management")}</span>
+              </th>
+              {showCategory ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.category", "Category / System")}</th> : null}
+              <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.code", "Code")}</th>
+              {showStageType ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.stageType", "Stage type")}</th> : null}
+              {showBase ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.basePrice", "Base price")}</th> : null}
+              <th className="px-3 py-3 text-left font-semibold">
+                {showBase ? t("pricingManager.table.linkedPrices", "Linked prices") : t("pricingManager.table.effectivePrice", "Effective price")}
+              </th>
+              {showSource ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.source", "Source")}</th> : null}
+              <th className="w-20 px-3 py-3 text-right">
                 <span className="sr-only">{t("pricingManager.table.actions", "Details and Product Management link")}</span>
               </th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
-              const id = row.record.id
-              const single = singleEditableField(row, hiddenTabs)
-              const detail = rowHasDetail(row, hiddenTabs)
+            {rows.map((fullRow) => {
+              const id = fullRow.record.id
+              // The base price has its own column; everything else stays in the pricing detail.
+              const baseField = basePrefix ? (fullRow.fields.find((f) => f.field_key.startsWith(basePrefix)) ?? null) : null
+              const row: PmRow = baseField ? { ...fullRow, fields: fullRow.fields.filter((f) => f !== baseField) } : fullRow
+              // Abutments and implants always open into their own panel (tabs for the pricing modes), even with one price.
+              const single = section === "abutments" || section === "implants" ? null : singleEditableField(row, hiddenTabs)
+              const detail = section === "abutments" || section === "implants" ? true : rowHasDetail(row, hiddenTabs)
               const isOpen = expanded.has(id)
               const drafts = rowDraftCount(row)
               const priceFields = groupFieldsByTab(row.fields, hiddenTabs).flatMap((g) => g.fields)
@@ -133,33 +168,80 @@ export function SectionTable({
                     data-testid={`pm-row-${id}`}
                     data-highlight={highlightRecordId === id ? "true" : undefined}
                     className={cn(
-                      "border-b border-[#EEEEEE] align-top transition-colors duration-200",
+                      "border-b border-[#EDEEF0] align-top transition-colors duration-200",
                       // The jumped-to row stays light yellow even under the pointer.
-                      highlightRecordId === id ? "bg-[#FFFBCC] hover:bg-[#FFFBCC]" : "hover:bg-[#eaf4fd]",
+                      highlightRecordId === id ? "bg-[#FFFBCC] hover:bg-[#FFFBCC]" : "hover:bg-[#EAF3FB]",
                     )}
                   >
                     {canEdit ? (
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <Checkbox
                           checked={selected.has(id)}
                           onCheckedChange={() => onToggleSelected(id)}
                           aria-label={t("pricingManager.table.selectRow", "Select {{name}}", { name: row.record.name })}
                           data-testid={`pm-select-${id}`}
-                          className="mt-1 h-5 w-5"
+                          className="mt-0.5 h-4 w-4 border-gray-300 data-[state=checked]:border-[#1162a8] data-[state=checked]:bg-[#1162a8]"
                         />
                       </td>
                     ) : null}
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-gray-900">{row.record.name}</div>
-                      {row.record.code ? <div className="text-base text-gray-600">{row.record.code}</div> : null}
+                    <td className="px-3 py-3">
+                      <div className="text-base font-medium text-gray-900">{row.record.name}</div>
+                    </td>
+                    <td className="px-1 py-3">
+                      {pmLinkHref(row.record.pm_link, section, row.record.name) ? (
+                        <Link
+                          href={pmLinkHref(row.record.pm_link, section, row.record.name) as string}
+                          data-testid={`pm-eye-${id}`}
+                          aria-label={t("pricingManager.table.openInPm", "Open {{name}} in Product Management", { name: row.record.name })}
+                          title={t("pricingManager.table.openInPmShort", "Open in Product Management")}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#1162a8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+                        >
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      ) : null}
                     </td>
                     {showCategory ? (
-                      <td className="px-4 py-3 text-gray-800">
-                        <div>{row.record.category ?? ""}</div>
-                        {row.record.subcategory ? <div className="text-base text-gray-600">{row.record.subcategory}</div> : null}
+                      <td className="px-3 py-3 text-gray-800">
+                        {row.record.category || row.record.subcategory
+                          ? [row.record.category, row.record.subcategory].filter(Boolean).join(" → ")
+                          : "—"}
                       </td>
                     ) : null}
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
+                      {row.record.code ? <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-base text-gray-800">{row.record.code}</span> : "—"}
+                    </td>
+                    {showStageType ? (
+                      <td className="px-3 py-3">
+                        <span
+                          className={cn(
+                            "inline-block whitespace-nowrap rounded-md border px-2 py-0.5 text-base",
+                            row.record.stage_type === "Multi-stage" ? "border-[#d9c8f0] bg-[#f3ecfb] text-[#6b3fa0]" : "border-[#e0e0e0] bg-gray-100 text-gray-700",
+                          )}
+                        >
+                          {row.record.stage_type || "Not specified"}
+                        </span>
+                      </td>
+                    ) : null}
+                    {showBase ? (
+                      <td className="px-3 py-3" data-testid={`pm-base-${id}`}>
+                        {baseField && baseField.applicable ? (
+                          <PriceInput
+                            field={baseField}
+                            scope={scope}
+                            canEdit={canEdit}
+                            label={`${row.record.name} · ${baseField.label}`}
+                            onCommit={onCommit}
+                            onClearOverride={onClearOverride}
+                            onUndoDraft={onUndoDraft}
+                          />
+                        ) : (
+                          <span className="text-base text-gray-500" title={baseField?.inactive_reason ?? undefined}>
+                            {baseField?.inactive_reason ?? "—"}
+                          </span>
+                        )}
+                      </td>
+                    ) : null}
+                    <td className="px-3 py-3">
                       {single ? (
                         <PriceInput
                           field={single}
@@ -172,7 +254,7 @@ export function SectionTable({
                         />
                       ) : detail ? (
                         <div className="flex flex-col gap-1">
-                          <span className="text-gray-900" data-testid={`pm-summary-${id}`}>
+                          <span className="text-base text-gray-900" data-testid={`pm-summary-${id}`}>
                             {summaryText(applicable, t)}
                           </span>
                           <button
@@ -180,7 +262,7 @@ export function SectionTable({
                             data-testid={`pm-show-detail-${id}`}
                             aria-expanded={isOpen}
                             onClick={() => onToggleExpanded(id)}
-                            className="inline-flex min-h-[32px] w-fit items-center rounded-md text-base text-[#1162A8] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+                            className="inline-flex min-h-[28px] w-fit items-center rounded-md text-base text-[#1162a8] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
                           >
                             {isOpen
                               ? t("pricingManager.table.hideDetail", "Hide pricing detail")
@@ -193,27 +275,16 @@ export function SectionTable({
                           ) : null}
                         </div>
                       ) : (
-                        <span className="text-base italic text-gray-500">{t("pricingManager.table.noPrices", "No prices apply")}</span>
+                        <span className="text-base italic text-gray-500">{showBase ? "—" : t("pricingManager.table.noPrices", "No prices apply")}</span>
                       )}
                     </td>
                     {showSource ? (
-                      <td className="px-4 py-3 text-gray-800" data-testid={`pm-source-${id}`}>
+                      <td className="px-3 py-3 text-gray-800" data-testid={`pm-source-${id}`}>
                         {rowSource}
                       </td>
                     ) : null}
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        {pmLinkHref(row.record.pm_link, section) ? (
-                          <Link
-                            href={pmLinkHref(row.record.pm_link, section) as string}
-                            data-testid={`pm-eye-${id}`}
-                            aria-label={t("pricingManager.table.openInPm", "Open {{name}} in Product Management", { name: row.record.name })}
-                            title={t("pricingManager.table.openInPmShort", "Open in Product Management")}
-                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
-                          >
-                            <Eye className="h-5 w-5" aria-hidden="true" />
-                          </Link>
-                        ) : null}
                         {detail ? (
                           <button
                             type="button"
@@ -225,24 +296,24 @@ export function SectionTable({
                                 : t("pricingManager.table.expand", "Expand {{name}}", { name: row.record.name })
                             }
                             onClick={() => onToggleExpanded(id)}
-                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-700 hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-700 hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
                           >
-                            {isOpen ? <ChevronUp className="h-5 w-5" aria-hidden="true" /> : <ChevronDown className="h-5 w-5" aria-hidden="true" />}
+                            {isOpen ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
                           </button>
                         ) : null}
                       </div>
                     </td>
                   </tr>
                   {single && !single.applicable && single.inactive_reason ? (
-                    <tr className="border-b border-[#EEEEEE] bg-gray-50">
+                    <tr className="border-b border-[#EDEEF0] bg-gray-50">
                       <td colSpan={columns} className="px-4 py-2 text-base text-gray-700">
                         {single.inactive_reason}
                       </td>
                     </tr>
                   ) : null}
                   {detail && isOpen ? (
-                    <tr className="border-b border-[#EEEEEE] bg-[#F7FAFD]" data-testid={`pm-expanded-${id}`}>
-                      <td colSpan={columns} className="px-4 py-4">
+                    <tr className="border-b border-[#EDEEF0] bg-[#F5F9FD]" data-testid={`pm-expanded-${id}`}>
+                      <td colSpan={columns} className="border-l-4 border-l-[#1162a8] px-5 py-4">
                         <FieldDetail
                           row={row}
                           scope={scope}

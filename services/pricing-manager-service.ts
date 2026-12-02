@@ -187,6 +187,15 @@ export async function previewJoin(groupId: number, officeId: number): Promise<Pm
   return normalizeJoinPreview(res.data)
 }
 
+/** Membership applies at once (no draft): the office joins the group, or moves from the group it was in. */
+export async function joinGroup(groupId: number, officeId: number, replaceKeys: string[] = []): Promise<void> {
+  await request<PmEnvelope<unknown>>(`/groups/${groupId}/members/join`, json("POST", { office_id: officeId, replace_keys: replaceKeys }))
+}
+
+export async function leaveGroup(groupId: number, officeId: number): Promise<void> {
+  await request<PmEnvelope<unknown>>(`/groups/${groupId}/members/leave`, json("POST", { office_id: officeId }))
+}
+
 /** Endpoint 5: dry run of a leave. Nothing is written. */
 export async function previewLeave(groupId: number, officeId: number): Promise<PmLeavePreview> {
   const res = await request<PmEnvelope<PmLeavePreview>>(`/groups/${groupId}/leave-preview`, json("POST", { office_id: officeId }))

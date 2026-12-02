@@ -139,7 +139,7 @@ export function BulkAdjustModal({ open, onOpenChange, section, scope, rows, hidd
           <legend className="mb-1 font-semibold text-gray-900">{t("pricingManager.bulk.components", "Price components")}</legend>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {components.map((tab) => (
-              <label key={tab} className="flex min-h-[44px] items-center gap-2 text-base text-gray-800">
+              <label key={tab} className="flex min-h-[36px] items-center gap-2 text-base text-gray-800">
                 <Checkbox
                   checked={chosen.includes(tab)}
                   onCheckedChange={(v) => {
@@ -165,7 +165,7 @@ export function BulkAdjustModal({ open, onOpenChange, section, scope, rows, hidd
                 ["set", t("pricingManager.bulk.set", "Set to an amount")],
               ] as const
             ).map(([id, label]) => (
-              <label key={id} className="flex min-h-[44px] items-center gap-2 text-base text-gray-800">
+              <label key={id} className="flex min-h-[36px] items-center gap-2 text-base text-gray-800">
                 <input
                   type="radio"
                   name="pm-bulk-type"
@@ -192,7 +192,7 @@ export function BulkAdjustModal({ open, onOpenChange, section, scope, rows, hidd
                 setResult(null)
               }}
               data-testid="pm-bulk-value"
-              className="h-11 w-40 rounded-lg border-[1.5px] border-[#E0E0E0] px-3 text-base focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
+              className="h-9 w-40 rounded-lg border border-gray-200 px-3 text-base focus:border-[#1162A8] focus:outline-none focus:shadow-[0_0_0_4px_rgba(17,98,168,0.15)]"
             />
           </label>
           <p className="text-base text-gray-600">{t("pricingManager.bulk.rounding", "Results are rounded half up to two decimals.")}</p>
@@ -210,10 +210,10 @@ export function BulkAdjustModal({ open, onOpenChange, section, scope, rows, hidd
               {t("pricingManager.bulk.resultTitle", "{{count}} fields will change", { count: result.fields.length })}
             </h3>
             {result.fields.length ? (
-              <div className="overflow-x-auto rounded-lg border-[1.5px] border-[#E0E0E0]">
+              <div className="overflow-x-auto rounded-lg border border-gray-200">
                 <table className="w-full min-w-[520px] text-base">
                   <thead>
-                    <tr className="border-b border-[#E0E0E0] bg-gray-50 text-left">
+                    <tr className="border-b border-gray-200 bg-[#F2F2F2] text-left">
                       <th className="px-4 py-2 font-semibold">{t("pricingManager.bulk.field", "Field")}</th>
                       <th className="px-4 py-2 font-semibold">{t("pricingManager.bulk.before", "Before")}</th>
                       <th className="px-4 py-2 font-semibold">{t("pricingManager.bulk.after", "After")}</th>
@@ -221,7 +221,7 @@ export function BulkAdjustModal({ open, onOpenChange, section, scope, rows, hidd
                   </thead>
                   <tbody>
                     {result.fields.map((f) => (
-                      <tr key={f.field_key} className="border-b border-[#EEEEEE] last:border-0" data-testid={`pm-bulk-field-${f.field_key}`}>
+                      <tr key={f.field_key} className="border-b border-[#EDEEF0] last:border-0" data-testid={`pm-bulk-field-${f.field_key}`}>
                         <td className="px-4 py-2">
                           {f.record_name ? <span className="text-gray-600">{f.record_name} · </span> : null}
                           {f.label ?? f.field_key}

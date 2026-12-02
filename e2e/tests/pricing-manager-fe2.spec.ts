@@ -6,7 +6,7 @@ import { expectNoHorizontalOverflow, mockState, openPricingManager, resetMock, s
 test.describe.configure({ mode: "serial", timeout: 120_000 })
 
 async function pickOffice(page: import("@playwright/test").Page, search: string, optionId: number) {
-  await page.getByTestId("pm-scope-office").click()
+  await page.goto("/lab-tools/pricing-manager?scope=office")
   await expect(page.getByTestId("pm-choose-scope")).toBeVisible()
   const input = page.getByTestId("pm-connection-input")
   await input.click()
@@ -18,12 +18,17 @@ async function pickOffice(page: import("@playwright/test").Page, search: string,
 }
 
 /** Types into the "add an office" box, waits for the option, picks it with the keyboard. */
-async function addOfficeToGroup(page: import("@playwright/test").Page, search: string, optionId: number) {
-  const input = page.getByTestId("pm-group-add-input")
-  await input.click()
-  await input.fill(search)
-  await expect(page.getByTestId(`pm-group-add-option-${optionId}`)).toBeVisible()
-  await page.keyboard.press("Enter")
+/** Search the available connections of the open group and press + on the office. */
+async function addOfficeToGroup(page: import("@playwright/test").Page, search: string, officeId: number) {
+  await page.getByTestId("pm-group-add").fill(search)
+  await expect(page.getByTestId(`pm-group-available-${officeId}`)).toBeVisible()
+  await page.getByTestId(`pm-group-add-${officeId}`).click()
+}
+
+/** Manage Groups is a button of the Individual Connections and Groups scopes (not of Lab Default). */
+async function openManageGroups(page: import("@playwright/test").Page) {
+  await page.goto("/lab-tools/pricing-manager?scope=group")
+  await page.getByTestId("pm-manage-groups").click()
 }
 
 test.describe("Pricing Manager FE-2 @ laptop", () => {
@@ -34,7 +39,7 @@ test.describe("Pricing Manager FE-2 @ laptop", () => {
     await signInLabAdmin(page)
     await openPricingManager(page)
 
-    await page.getByTestId("pm-scope-office").click()
+    await page.goto("/lab-tools/pricing-manager?scope=office")
     const input = page.getByTestId("pm-connection-input")
     await input.click()
     await input.fill("SUMMER")
@@ -109,7 +114,7 @@ test.describe("Pricing Manager FE-2 @ laptop", () => {
     await signInLabAdmin(page)
     await openPricingManager(page)
 
-    await page.getByTestId("pm-scope-group").click()
+    await page.goto("/lab-tools/pricing-manager?scope=group")
     await expect(page.getByTestId("pm-choose-scope")).toContainText("Choose a group")
     await page.getByTestId("pm-group-select").click()
     await page.getByTestId("pm-group-option-1").click()
@@ -123,26 +128,24 @@ test.describe("Pricing Manager FE-2 @ laptop", () => {
     expect(entry).toMatchObject({ scope_id: 1, field_key: "teeth_per_tooth:1", op: "set", value: "84.00" })
   })
 
-  test("manage groups: create, rename, delete only when empty, members list and search", async ({ page }) => {
+  test("manage groups: create, rename, delete only when empty, members list", async ({ page }) => {
     await resetMock(page)
     await signInLabAdmin(page)
-    await openPricingManager(page)
-    await page.getByTestId("pm-manage-groups").click()
+    await openManageGroups(page)
     await expect(page.getByTestId("pm-groups-modal")).toBeVisible()
     await expect(page.getByTestId("pm-group-item-1")).toContainText("Preferred Partners")
 
-    // Members list and search.
+    // Members of the chosen group.
     await page.getByTestId("pm-group-item-1").click()
     await expect(page.getByTestId("pm-group-member-101")).toContainText("Desert Dental Arts")
     await expect(page.getByTestId("pm-group-member-102")).toContainText("Summerlin Smiles")
-    await page.getByTestId("pm-group-member-search").fill("summer")
-    await expect(page.getByTestId("pm-group-member-101")).toHaveCount(0)
-    await expect(page.getByTestId("pm-group-member-102")).toBeVisible()
+    // Offices already in the group are not offered again.
+    await expect(page.getByTestId("pm-group-available-101")).toHaveCount(0)
 
     // A group with members cannot be deleted.
     await expect(page.getByTestId("pm-group-delete")).toBeDisabled()
 
-    // Create, rename, delete an empty group.
+    // Create, rename, delete an empty group. All of it is immediate: no draft.
     await page.getByTestId("pm-group-new").click()
     await page.getByTestId("pm-group-new-name").fill("Test group")
     await page.getByTestId("pm-group-create").click()
@@ -156,19 +159,18 @@ test.describe("Pricing Manager FE-2 @ laptop", () => {
     await page.getByTestId("pm-group-delete-yes").click()
     await expect.poll(async () => (await mockState(page)).groups.some((g: any) => g.name === "Renamed group")).toBe(false)
 
-    // Maximize and restore work, Close closes.
+    // Maximize and restore work, Done closes.
     await page.getByTestId("pm-groups-modal-maximize").click()
     await expect.poll(async () => (await page.getByTestId("pm-groups-modal").boundingBox())!.width).toBeGreaterThan(1280 * 0.9)
     await page.getByTestId("pm-groups-modal-maximize").click()
-    await page.getByTestId("pm-groups-modal-close").click()
+    await page.getByTestId("pm-groups-done").click()
     await expect(page.getByTestId("pm-groups-modal")).toHaveCount(0)
   })
 
-  test("join preview: keep my office prices is the default; confirming adds a membership draft only", async ({ page }) => {
+  test("join preview: keep my office prices is the default; confirming adds the office at once", async ({ page }) => {
     await resetMock(page)
     await signInLabAdmin(page)
-    await openPricingManager(page)
-    await page.getByTestId("pm-manage-groups").click()
+    await openManageGroups(page)
     // Standard Accounts template: crown $80. North Las Vegas Dental has its own crown $0.00.
     await page.getByTestId("pm-group-item-2").click()
     await addOfficeToGroup(page, "north", 104)
@@ -181,42 +183,40 @@ test.describe("Pricing Manager FE-2 @ laptop", () => {
     await page.getByTestId("pm-join-confirm").click()
     await expect(page.getByTestId("pm-join-preview")).toHaveCount(0)
 
+    // Applied now: the office is in the group, nothing sits in a draft, and its own price was kept.
     const state = await mockState(page)
-    const entry = state.draft.entries.find((e: any) => e.kind === "membership")
-    expect(entry).toMatchObject({ scope_type: "group", scope_id: 2, field_key: "member:104", op: "join", payload: { replace_keys: [] } })
-    // Nothing applied: the office is still without a group and keeps its own price.
-    expect(state.offices.find((o: any) => o.id === 104).group_id).toBeNull()
-    await expect(page.getByTestId("pm-group-pending-join-104")).toContainText("Joins when published")
+    expect(state.offices.find((o: any) => o.id === 104).group_id).toBe(2)
+    expect(state.draft?.entries?.some((e: any) => e.kind === "membership") ?? false).toBe(false)
+    expect(state.officeOverrides["104"]["teeth_per_tooth:1"]).toBe("0.00")
+    await expect(page.getByTestId("pm-group-member-104")).toBeVisible()
 
-    // Choosing to replace sends the selected keys.
-    await page.getByTestId("pm-group-undo-104").click()
-    await expect(page.getByTestId("pm-group-pending-join-104")).toHaveCount(0)
+    // Remove it, add it again and choose to replace: the group's price replaces the office's own.
+    await page.getByTestId("pm-group-remove-104").click()
+    await page.getByTestId("pm-leave-confirm").click()
+    await expect(page.getByTestId("pm-group-member-104")).toHaveCount(0)
     await addOfficeToGroup(page, "north", 104)
     await page.getByTestId("pm-join-replace").check()
     await page.getByTestId("pm-join-confirm").click()
-    await expect(page.getByTestId("pm-join-preview")).toHaveCount(0)
-    const entry2 = (await mockState(page)).draft.entries.find((e: any) => e.kind === "membership")
-    expect(entry2.payload.replace_keys).toEqual(["teeth_per_tooth:1"])
+    await expect(page.getByTestId("pm-group-member-104")).toBeVisible()
+    expect((await mockState(page)).officeOverrides["104"]["teeth_per_tooth:1"]).toBe("80.00")
   })
 
-  test("moving an office from another group stages a leave and a join", async ({ page }) => {
+  test("moving an office from another group leaves the old group and joins the new one", async ({ page }) => {
     await resetMock(page)
     await signInLabAdmin(page)
-    await openPricingManager(page)
-    await page.getByTestId("pm-manage-groups").click()
+    await openManageGroups(page)
     await page.getByTestId("pm-group-item-2").click()
     await addOfficeToGroup(page, "summer", 102)
     await expect(page.getByTestId("pm-join-move-note")).toContainText("Preferred Partners")
     await page.getByTestId("pm-join-confirm").click()
-    const entries = (await mockState(page)).draft.entries.filter((e: any) => e.kind === "membership")
-    expect(entries.map((e: any) => `${e.scope_id}:${e.op}`).sort()).toEqual(["1:leave", "2:join"])
+    await expect(page.getByTestId("pm-group-member-102")).toBeVisible()
+    expect((await mockState(page)).offices.find((o: any) => o.id === 102).group_id).toBe(2)
   })
 
   test("leave preview lists the rows that would be deleted and the Lab Default fallback", async ({ page }) => {
     await resetMock(page)
     await signInLabAdmin(page)
-    await openPricingManager(page)
-    await page.getByTestId("pm-manage-groups").click()
+    await openManageGroups(page)
     await page.getByTestId("pm-group-item-1").click()
     await page.getByTestId("pm-group-remove-101").click()
     await expect(page.getByTestId("pm-leave-preview")).toBeVisible()
@@ -224,11 +224,8 @@ test.describe("Pricing Manager FE-2 @ laptop", () => {
     await expect(row).toContainText("$85.00")
     await expect(row).toContainText("$90.00")
     await page.getByTestId("pm-leave-confirm").click()
-    await expect(page.getByTestId("pm-group-member-101")).toContainText("Leaves when published")
-    const entry = (await mockState(page)).draft.entries.find((e: any) => e.kind === "membership")
-    expect(entry).toMatchObject({ scope_type: "group", scope_id: 1, field_key: "member:101", op: "leave" })
-    // Still a member on the server.
-    expect((await mockState(page)).offices.find((o: any) => o.id === 101).group_id).toBe(1)
+    await expect(page.getByTestId("pm-group-member-101")).toHaveCount(0)
+    expect((await mockState(page)).offices.find((o: any) => o.id === 101).group_id).toBeNull()
   })
 
   test("required add-on checkbox appears only for an office", async ({ page }) => {
@@ -240,7 +237,7 @@ test.describe("Pricing Manager FE-2 @ laptop", () => {
     await page.getByTestId("pm-detail-tab-2-add_ons").click()
     await expect(page.getByTestId("pm-field-row-addon_price:2:10")).toBeVisible()
     await expect(page.getByTestId("pm-required-check-required_addon:2:10")).toHaveCount(0)
-    await page.getByTestId("pm-scope-group").click()
+    await page.goto("/lab-tools/pricing-manager?scope=group")
     await page.getByTestId("pm-group-select").click()
     await page.getByTestId("pm-group-option-1").click()
     await page.getByTestId("pm-expand-2").click()

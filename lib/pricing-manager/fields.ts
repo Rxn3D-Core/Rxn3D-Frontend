@@ -115,6 +115,8 @@ export function groupFieldsByTab(fields: PmField[], hiddenTabs: readonly string[
   const groups: TabGroup[] = []
   for (const field of fields) {
     if (fieldKind(field) === "required") continue
+    // Fields that do not apply (e.g. per-tooth prices on a product not priced per tooth) are not listed at all.
+    if (field.applicable === false) continue
     const tab = field.tab ?? DEFAULT_TAB
     if (hiddenTabs.includes(tabSlug(tab))) continue
     let group = groups.find((g) => g.tab === tab)

@@ -35,7 +35,7 @@ export function RequiredAddonCheckbox({ requiredKey, scope, canEdit, recordName,
 
   return (
     <div className="flex flex-wrap items-center gap-3" data-testid={`pm-required-${requiredKey}`}>
-      <label className="flex min-h-[44px] items-center gap-2 text-base text-gray-800">
+      <label className="flex min-h-[36px] items-center gap-2 text-base text-gray-800">
         <Checkbox
           checked={checked}
           disabled={!canEdit}
