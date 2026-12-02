@@ -25,7 +25,7 @@ export function usePricingEdits(scope: PmScope, canEdit: boolean, draftVersion?:
         { entries, ifVersion: draftVersion },
         {
           onSuccess: (result) => {
-            if (result.stale?.length) {
+            if (result.stale?.length || result.warnings?.length) {
               toast({
                 title: t("pricingManager.draft.staleTitle", "Some draft changes are out of date"),
                 description: t(

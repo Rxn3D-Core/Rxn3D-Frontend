@@ -59,3 +59,8 @@ export function pmLinkHref(link: string | PmEntityLink | null | undefined, secti
   if (!path) return null
   return entity === "product" ? `${path}?edit=${link.id}` : path
 }
+
+/** The price type of a field key: `stage_price:310:2` is `stage_price`. */
+export function priceTypeOf(fieldKey: string): string {
+  return fieldKey.split(":")[0] ?? fieldKey
+}

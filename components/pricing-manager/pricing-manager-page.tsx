@@ -536,6 +536,7 @@ export function PricingManagerPage() {
         <BulkAdjustModal
           open={bulkOpen}
           onOpenChange={setBulkOpen}
+          section={section}
           scope={scope}
           rows={selectedRows}
           hiddenTabs={hiddenTabs}
