@@ -49,7 +49,7 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
 
     // Flipper wire clasp is an explicit $0.00.
     await page.getByTestId("pm-expand-3").click()
-    await page.getByTestId("pm-detail-tab-3-addons").click()
+    await page.getByTestId("pm-detail-tab-3-add_ons").click()
     const zero = page.getByTestId("pm-price-addon_price:3:13")
     await expect(zero).toHaveAttribute("data-money-state", "zero")
     await expect(zero).toHaveValue("0.00")
@@ -69,7 +69,7 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     await page.getByTestId("pm-show-detail-2").click()
     await expect(page.getByTestId("pm-detail-tab-2-grades")).toBeVisible()
     await expect(page.getByTestId("pm-detail-tab-2-stages")).toBeVisible()
-    await expect(page.getByTestId("pm-detail-tab-2-addons")).toBeVisible()
+    await expect(page.getByTestId("pm-detail-tab-2-add_ons")).toBeVisible()
     await expect(page.getByTestId("pm-detail-tab-2-materials")).toHaveCount(0)
     await expect(page.getByTestId("pm-price-grade_price:2:1")).toHaveValue("250.00")
     await page.getByTestId("pm-detail-tab-2-stages").click()
@@ -79,7 +79,7 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     await expect(page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:3-5")).toContainText("3-5 teeth")
     await expect(page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:3-5").locator("input")).toHaveValue("130.00")
     // The eye opens the record in Product Management.
-    await expect(page.getByTestId("pm-eye-5")).toHaveAttribute("href", "/lab-product-library/products")
+    await expect(page.getByTestId("pm-eye-5")).toHaveAttribute("href", "/lab-product-library/products?edit=5")
     // Expand all / Collapse all.
     await page.getByTestId("pm-collapse-all").click()
     await expect(page.getByTestId("pm-expanded-2")).toHaveCount(0)

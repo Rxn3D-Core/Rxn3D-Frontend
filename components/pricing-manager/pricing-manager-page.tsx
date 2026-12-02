@@ -15,10 +15,10 @@ import { ScopePicker } from "@/components/pricing-manager/scope-picker"
 import { SectionNav } from "@/components/pricing-manager/section-nav"
 import { SectionTable } from "@/components/pricing-manager/section-table"
 import { useAuth } from "@/contexts/auth-context"
-import { usePricingDraft, usePricingSection } from "@/hooks/use-pricing-manager"
+import { usePricingDraft, usePricingReview, usePricingSection, useRequiredAddons } from "@/hooks/use-pricing-manager"
 import { usePricingEdits } from "@/hooks/use-pricing-edits"
 import { pricingManagerAccess } from "@/lib/pricing-manager/access"
-import { fieldKind, requiredFieldFor, rowHasDetail, STAGE_ONLY_TABS } from "@/lib/pricing-manager/fields"
+import { requiredFieldFor, rowHasDetail, STAGE_ONLY_TABS } from "@/lib/pricing-manager/fields"
 import { PRICING_MANAGER_PATH, parseSection, sectionsForView, type InvoiceView } from "@/lib/pricing-manager/sections"
 import { readUiValue, writeUiValue } from "@/lib/pricing-manager/ui-storage"
 import { isPricingManagerDisabled, isPricingManagerForbidden } from "@/services/pricing-manager-service"
@@ -123,6 +123,10 @@ export function PricingManagerPage() {
   const draftQuery = usePricingDraft(access !== "none")
   const draft = draftQuery.data ?? null
   const edits = usePricingEdits(scope, canEdit, draft?.version)
+  // Required add-ons exist for an office only. Published flags come from endpoint 17, drafts from the review.
+  const isOffice = scope.type === "office" && scope.id !== null && access !== "none"
+  const requiredQuery = useRequiredAddons(scope.id, isOffice)
+  const reviewQuery = usePricingReview(isOffice)
 
   const rows = sectionQuery.data?.data ?? []
   const pagination = sectionQuery.data?.pagination
@@ -136,7 +140,7 @@ export function PricingManagerPage() {
   const expandableIds = rows.filter((r) => rowHasDetail(r, hiddenTabs)).map((r) => r.record.id)
   const selectedRows = rows.filter((r) => selected.has(r.record.id))
 
-  const onSort = (column: "name" | "category") => setSort((prev) => (prev === column ? `-${column}` : column))
+  const onSort = (column: "name") => setSort((prev) => (prev === column ? `-${column}` : column))
   const toggleSelected = (id: number) =>
     setSelected((prev) => {
       const next = new Set(prev)
@@ -175,18 +179,30 @@ export function PricingManagerPage() {
 
   const enabledScopes: PmScopeType[] = ["lab", "office", "group"]
 
-  /** Required add-on checkbox: Individual Connections only, next to an add-on's price, when the backend sends the flag. */
+  /** Required add-on checkbox: Individual Connections only, next to a product-linked add-on's price. */
   const renderFieldExtra = (field: PmField, row: PmRow) => {
-    if (scope.type !== "office") return null
-    const flag = requiredFieldFor(row.fields, field)
-    if (!flag || fieldKind(flag) !== "required") return null
+    if (scope.type !== "office" || !field.field_key.startsWith("addon_price:")) return null
+    const requiredKey = field.field_key.replace(/^addon_price:/, "required_addon:")
+    const [productId, addonId] = field.field_key.split(":").slice(1).map(Number)
+    // A backend that puts the flag into the section rows wins; otherwise endpoint 17 and the review supply it.
+    const inRow = requiredFieldFor(row.fields, field)
+    if (!inRow && !requiredQuery.isSuccess) return null
+    const published = inRow
+      ? !!inRow.flag
+      : (requiredQuery.data ?? []).some((r) => r.product_id === productId && r.addon_id === addonId && r.is_required)
+    const entry = (reviewQuery.data?.entries ?? []).find(
+      (e) => e.kind === "required" && e.scope_type === "office" && e.scope_id === scope.id && e.field_key === requiredKey,
+    )
+    const draftFlag = inRow?.draft ? (inRow.draft.flag ?? null) : entry ? (entry.new_flag ?? null) : null
     return (
       <RequiredAddonCheckbox
-        field={flag}
+        requiredKey={requiredKey}
         scope={scope}
         canEdit={canEdit}
         recordName={row.record.name}
         addonLabel={field.label}
+        published={published}
+        draftFlag={draftFlag}
         onSave={edits.saveEntry}
         onUndo={edits.undoKey}
       />
@@ -253,27 +269,55 @@ export function PricingManagerPage() {
             </span>
           </label>
 
-          <label className="flex min-w-[200px] flex-col gap-1 text-base font-medium text-gray-800">
-            {t("pricingManager.filters.category", "Category")}
+          {categories.length > 0 ? (
+            <label className="flex min-w-[200px] flex-col gap-1 text-base font-medium text-gray-800">
+              {t("pricingManager.filters.category", "Category")}
+              <Select
+                value={category || ALL}
+                onValueChange={(v) => {
+                  setCategory(v === ALL ? "" : v)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger data-testid="pm-category-filter" className="h-11 text-base">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL} className="text-base">
+                    {t("pricingManager.filters.allCategories", "All categories")}
+                  </SelectItem>
+                  {categories.map((c) => (
+                    <SelectItem key={c} value={c} className="text-base">
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          ) : null}
+
+          <label className="flex min-w-[160px] flex-col gap-1 text-base font-medium text-gray-800">
+            {t("pricingManager.filters.status", "Status")}
             <Select
-              value={category || ALL}
+              value={status || ALL}
               onValueChange={(v) => {
-                setCategory(v === ALL ? "" : v)
+                setStatus(v === ALL ? "" : v)
                 setPage(1)
               }}
             >
-              <SelectTrigger data-testid="pm-category-filter" className="h-11 text-base">
+              <SelectTrigger data-testid="pm-status-filter" className="h-11 text-base">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL} className="text-base">
-                  {t("pricingManager.filters.allCategories", "All categories")}
+                  {t("pricingManager.filters.allStatuses", "All statuses")}
                 </SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c} value={c} className="text-base">
-                    {c}
-                  </SelectItem>
-                ))}
+                <SelectItem value="Active" className="text-base">
+                  {t("pricingManager.filters.active", "Active")}
+                </SelectItem>
+                <SelectItem value="Inactive" className="text-base">
+                  {t("pricingManager.filters.inactive", "Inactive")}
+                </SelectItem>
               </SelectContent>
             </Select>
           </label>
@@ -317,7 +361,7 @@ export function PricingManagerPage() {
           </div>
         </div>
 
-        {search || category ? (
+        {search || category || status ? (
           <div className="flex flex-wrap items-center gap-2 text-base text-gray-700">
             <button
               type="button"
@@ -326,6 +370,7 @@ export function PricingManagerPage() {
                 setSearchText("")
                 setSearch("")
                 setCategory("")
+                setStatus("")
               }}
               className="inline-flex min-h-[44px] items-center gap-1 rounded-md px-2 text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
             >
@@ -365,6 +410,7 @@ export function PricingManagerPage() {
           </div>
         ) : (
           <SectionTable
+            section={section}
             rows={rows}
             scope={scope}
             canEdit={canEdit}

@@ -5,37 +5,37 @@
     "products": [
       { "id": 1, "name": "Single Crown", "code": "ZIR", "category": "Fixed Restorations", "subcategory": "Single Crowns", "pm": "/lab-product-library/products",
         "fields": [
-          { "key": "teeth_per_tooth:1", "label": "Same price per tooth", "tab": "product_details", "unit": "Per tooth", "value": "90.00" },
-          { "key": "material_price:1:6", "label": "Zirconia (optional)", "tab": "materials", "unit": "When selected", "value": "40.00" }
+          { "key": "teeth_per_tooth:1", "label": "Same price per tooth", "tab": "Product details", "unit": "per_tooth", "value": "90.00" },
+          { "key": "material_price:1:6", "label": "Zirconia (optional)", "tab": "Materials", "unit": "per_case", "value": "40.00" }
         ] },
       { "id": 2, "name": "Full Denture Acrylic", "code": "FD", "category": "Removables Restorations", "subcategory": "Complete Dentures", "pm": "/lab-product-library/products",
         "fields": [
-          { "key": "grade_price:2:1", "label": "Mid Grade", "tab": "grades", "value": "250.00" },
-          { "key": "grade_price:2:2", "label": "Premium", "tab": "grades", "value": "390.00" },
-          { "key": "stage_grade_price:2:1:1", "label": "Custom Trays · Mid", "tab": "stages", "value": "30.00" },
-          { "key": "stage_grade_price:2:1:2", "label": "Custom Trays · Premium", "tab": "stages", "value": "30.00" },
-          { "key": "stage_grade_price:2:5:1", "label": "Try in with teeth · Mid", "tab": "stages", "value": "75.00" },
-          { "key": "stage_grade_price:2:5:2", "label": "Try in with teeth · Premium", "tab": "stages", "value": "145.00" },
-          { "key": "stage_grade_price:2:6:1", "label": "Finish · Mid (releasing)", "tab": "stages", "value": "90.00" },
-          { "key": "stage_grade_price:2:6:2", "label": "Finish · Premium (releasing)", "tab": "stages", "value": "160.00" },
-          { "key": "addon_price:2:10", "label": "ID", "tab": "addons", "unit": "Per stage/slip", "value": null },
-          { "key": "addon_price:2:11", "label": "Gum Tinting/Staining", "tab": "addons", "unit": "Per stage/slip", "value": null },
-          { "key": "addon_price:2:12", "label": "Extra Pink Tint", "tab": "addons", "unit": "Per case", "value": null },
-          { "key": "required_addon:2:10", "label": "ID required", "tab": "addons", "kind": "required" }
+          { "key": "grade_price:2:1", "label": "Mid Grade", "tab": "Grades", "value": "250.00" },
+          { "key": "grade_price:2:2", "label": "Premium", "tab": "Grades", "value": "390.00" },
+          { "key": "stage_grade_price:2:1:1", "label": "Custom Trays · Mid", "tab": "Stages", "value": "30.00" },
+          { "key": "stage_grade_price:2:1:2", "label": "Custom Trays · Premium", "tab": "Stages", "value": "30.00" },
+          { "key": "stage_grade_price:2:5:1", "label": "Try in with teeth · Mid", "tab": "Stages", "value": "75.00" },
+          { "key": "stage_grade_price:2:5:2", "label": "Try in with teeth · Premium", "tab": "Stages", "value": "145.00" },
+          { "key": "stage_grade_price:2:6:1", "label": "Finish · Mid (releasing)", "tab": "Stages", "value": "90.00" },
+          { "key": "stage_grade_price:2:6:2", "label": "Finish · Premium (releasing)", "tab": "Stages", "value": "160.00" },
+          { "key": "addon_price:2:10", "label": "ID", "tab": "Add-ons", "unit": "per_stage", "value": null },
+          { "key": "addon_price:2:11", "label": "Gum Tinting/Staining", "tab": "Add-ons", "unit": "per_stage", "value": null },
+          { "key": "addon_price:2:12", "label": "Extra Pink Tint", "tab": "Add-ons", "unit": "per_case", "value": null },
+          { "key": "required_addon:2:10", "label": "ID required", "tab": "Add-ons", "kind": "required" }
         ] },
       { "id": 3, "name": "Flipper / Stayplate", "code": "F/S", "category": "Removables Restorations", "subcategory": "Flippers and Stayplate", "pm": "/lab-product-library/products",
         "fields": [
-          { "key": "teeth_tier:3:S0:G0:1-2", "label": "1-2 teeth", "tab": "product_details", "value": "110.00" },
-          { "key": "teeth_tier:3:S0:G0:3-5", "label": "3-5 teeth", "tab": "product_details", "value": "130.00" },
-          { "key": "teeth_tier:3:S0:G0:6-15", "label": "6-15 teeth", "tab": "product_details", "value": "145.00" },
-          { "key": "addon_price:3:13", "label": "Wire clasp (qty 2, default)", "tab": "addons", "unit": "Per stage/slip", "value": "0.00" },
-          { "key": "addon_price:3:14", "label": "Clear Clasp", "tab": "addons", "unit": "Per stage/slip", "value": "0.00" },
-          { "key": "addon_price:3:15", "label": "Acrylic clasps", "tab": "addons", "unit": "Per stage/slip", "value": null }
+          { "key": "teeth_tier:3:S0:G0:1-2", "label": "1-2 teeth", "tab": "Product details", "value": "110.00" },
+          { "key": "teeth_tier:3:S0:G0:3-5", "label": "3-5 teeth", "tab": "Product details", "value": "130.00" },
+          { "key": "teeth_tier:3:S0:G0:6-15", "label": "6-15 teeth", "tab": "Product details", "value": "145.00" },
+          { "key": "addon_price:3:13", "label": "Wire clasp (qty 2, default)", "tab": "Add-ons", "unit": "per_stage", "value": "0.00" },
+          { "key": "addon_price:3:14", "label": "Clear Clasp", "tab": "Add-ons", "unit": "per_stage", "value": "0.00" },
+          { "key": "addon_price:3:15", "label": "Acrylic clasps", "tab": "Add-ons", "unit": "per_stage", "value": null }
         ] },
       { "id": 4, "name": "Acrylic Fracture Repair Add /1 tooth", "code": "AF", "category": "Removables Restorations", "subcategory": "Denture service", "pm": "/lab-product-library/products",
         "fields": [
-          { "key": "teeth_first:4", "label": "First tooth", "tab": "product_details", "value": "70.00" },
-          { "key": "teeth_addl:4", "label": "Each additional tooth", "tab": "product_details", "value": "15.00" }
+          { "key": "teeth_first:4", "label": "First tooth", "tab": "Product details", "value": "70.00" },
+          { "key": "teeth_addl:4", "label": "Each additional tooth", "tab": "Product details", "value": "15.00" }
         ] },
       { "id": 5, "name": "Standard Bridge", "code": "BRDG", "category": "Fixed Restorations", "subcategory": "Multi-Unit Bridges", "pm": "/lab-product-library/products", "fields": [ { "key": "product_base:5", "label": "Price", "tab": null, "value": "90.00" } ] },
       { "id": 6, "name": "Cantilever Bridge", "code": "CANTB", "category": "Fixed Restorations", "subcategory": "Multi-Unit Bridges", "pm": "/lab-product-library/products", "fields": [ { "key": "product_base:6", "label": "Price", "tab": null, "value": "90.00" } ] },
@@ -45,10 +45,10 @@
       { "id": 10, "name": "Sleep Apnea Device", "code": "SPD", "category": "Removables Restorations", "subcategory": "Other Removable appliance", "pm": "/lab-product-library/products", "fields": [ { "key": "product_base:10", "label": "Price", "tab": null, "value": "450.00" } ] }
     ],
     "addons": [
-      { "id": 13, "name": "Wire clasp", "code": "", "category": "Reinforcements", "subcategory": "Framework Systems", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_catalog:13", "label": "Catalog price", "tab": null, "unit": "Per stage/slip", "value": "20.00" } ] },
-      { "id": 10, "name": "ID", "code": "", "category": "Case Identification", "subcategory": "", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_catalog:10", "label": "Catalog price", "tab": null, "unit": "Per stage/slip", "value": null } ] },
-      { "id": 11, "name": "Gum Tinting/Staining", "code": "", "category": "Gingival Aesthetics", "subcategory": "", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_catalog:11", "label": "Catalog price", "tab": null, "unit": "Per stage/slip", "value": null } ] },
-      { "id": 15, "name": "Acrylic clasps", "code": "AC", "category": "Reinforcements", "subcategory": "Framework Systems", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_catalog:15", "label": "Catalog price", "tab": null, "unit": "Per stage/slip", "value": "0.00" } ] }
+      { "id": 13, "name": "Wire clasp", "code": "", "category": "Reinforcements", "subcategory": "Framework Systems", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_catalog:13", "label": "Catalog price", "tab": null, "unit": "per_stage", "value": "20.00" } ] },
+      { "id": 10, "name": "ID", "code": "", "category": "Case Identification", "subcategory": "", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_catalog:10", "label": "Catalog price", "tab": null, "unit": "per_stage", "value": null } ] },
+      { "id": 11, "name": "Gum Tinting/Staining", "code": "", "category": "Gingival Aesthetics", "subcategory": "", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_catalog:11", "label": "Catalog price", "tab": null, "unit": "per_stage", "value": null } ] },
+      { "id": 15, "name": "Acrylic clasps", "code": "AC", "category": "Reinforcements", "subcategory": "Framework Systems", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_catalog:15", "label": "Catalog price", "tab": null, "unit": "per_stage", "value": "0.00" } ] }
     ],
     "stages": [
       { "id": 1, "name": "Custom Trays", "code": "CT", "category": "Case Stages", "subcategory": "", "pm": "/lab-product-library/stages", "fields": [ { "key": "stage_catalog:1", "label": "Catalog price", "tab": null, "value": "30.00" } ] },
@@ -74,28 +74,28 @@
     "abutments": [
       { "id": 1, "name": "Lab provided", "code": "LAB_PROVIDED", "category": "Abutments", "subcategory": "7 options", "pm": "/lab-product-library/abutment-library",
         "fields": [
-          { "key": "abutment_type:1", "label": "Fixed platform charge", "tab": "platform", "unit": "Per stage/slip", "value": "0.00" },
-          { "key": "abutment_option:101", "label": "Impression coping", "tab": "abutment_addons", "unit": "Per stage/slip", "value": "25.00", "applicable": false, "reason": "This add-on is off in Product Management." },
-          { "key": "abutment_option:102", "label": "Implant Labor", "tab": "abutment_addons", "unit": "Per stage/slip", "value": "25.00", "applicable": false, "reason": "This add-on is off in Product Management." },
-          { "key": "abutment_option:103", "label": "Metal Housing", "tab": "abutment_addons", "unit": "Per stage/slip", "value": "35.00", "applicable": true }
+          { "key": "abutment_type:1", "label": "Fixed platform charge", "tab": "Platform pricing", "unit": "per_stage", "value": "0.00" },
+          { "key": "abutment_option:101", "label": "Impression coping", "tab": "Abutment add-ons", "unit": "per_stage", "value": "25.00", "applicable": false, "reason": "This add-on is off in Product Management." },
+          { "key": "abutment_option:102", "label": "Implant Labor", "tab": "Abutment add-ons", "unit": "per_stage", "value": "25.00", "applicable": false, "reason": "This add-on is off in Product Management." },
+          { "key": "abutment_option:103", "label": "Metal Housing", "tab": "Abutment add-ons", "unit": "per_stage", "value": "35.00", "applicable": true }
         ] },
       { "id": 2, "name": "Office provided", "code": "OFFICE_PROVIDED", "category": "Abutments", "subcategory": "7 options", "pm": "/lab-product-library/abutment-library",
-        "fields": [ { "key": "abutment_type:2", "label": "Fixed platform charge", "tab": "platform", "unit": "Per stage/slip", "value": "0.00" } ] }
+        "fields": [ { "key": "abutment_type:2", "label": "Fixed platform charge", "tab": "Platform pricing", "unit": "per_stage", "value": "0.00" } ] }
     ],
     "implants": [
       { "id": 1, "name": "BioHorizons · Tapered Short", "code": "", "category": "BioHorizons", "subcategory": "2 platforms", "pm": "/lab-product-library/implant-library",
         "fields": [
-          { "key": "implant_price:1", "label": "Fixed additional charge", "tab": "implant_fixed", "unit": "Per case", "value": "0.00" },
-          { "key": "implant_platform:11", "label": "3.5 mm platform", "tab": "implant_platform", "unit": "Per case", "value": "0.00", "applicable": false, "reason": "Inactive: the pricing mode is a fixed fee. Change it in Product Management." },
-          { "key": "implant_platform:12", "label": "4.5 mm platform", "tab": "implant_platform", "unit": "Per case", "value": "0.00", "applicable": false, "reason": "Inactive: the pricing mode is a fixed fee. Change it in Product Management." },
-          { "key": "implant_size:21", "label": "3.5 mm · Ø4.60 × 6.00 mm", "tab": "implant_size", "unit": "Per case", "value": "0.00", "applicable": false, "reason": "Inactive: the pricing mode is a fixed fee. Change it in Product Management." }
+          { "key": "implant_price:1", "label": "Fixed additional charge", "tab": "Once per implant", "unit": "per_case", "value": "0.00" },
+          { "key": "implant_platform:11", "label": "3.5 mm platform", "tab": "Per platform", "unit": "per_case", "value": "0.00", "applicable": false, "reason": "Inactive: the pricing mode is a fixed fee. Change it in Product Management." },
+          { "key": "implant_platform:12", "label": "4.5 mm platform", "tab": "Per platform", "unit": "per_case", "value": "0.00", "applicable": false, "reason": "Inactive: the pricing mode is a fixed fee. Change it in Product Management." },
+          { "key": "implant_size:21", "label": "3.5 mm · Ø4.60 × 6.00 mm", "tab": "Per size option", "unit": "per_case", "value": "0.00", "applicable": false, "reason": "Inactive: the pricing mode is a fixed fee. Change it in Product Management." }
         ] },
-      { "id": 2, "name": "BioHorizons · Tapered Plus", "code": "", "category": "BioHorizons", "subcategory": "3 platforms", "pm": "/lab-product-library/implant-library", "fields": [ { "key": "implant_price:2", "label": "Fixed additional charge", "tab": "implant_fixed", "unit": "Per case", "value": null } ] }
+      { "id": 2, "name": "BioHorizons · Tapered Plus", "code": "", "category": "BioHorizons", "subcategory": "3 platforms", "pm": "/lab-product-library/implant-library", "fields": [ { "key": "implant_price:2", "label": "Fixed additional charge", "tab": "Once per implant", "unit": "per_case", "value": null } ] }
     ],
     "advanced_fields": [
       { "id": 31, "name": "Occlusal scheme", "code": "", "category": "Advanced", "subcategory": "", "pm": "/lab-product-library/advance-fields",
         "fields": [
-          { "key": "adv_field:31", "label": "Field fee (once per field)", "tab": null, "unit": "Per slip", "value": "5.00" }
+          { "key": "adv_field:31", "label": "Field fee (once per field)", "tab": null, "unit": "per_slip", "value": "5.00" }
         ] }
     ]
   },

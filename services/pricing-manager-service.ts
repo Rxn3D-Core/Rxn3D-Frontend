@@ -9,6 +9,7 @@
  */
 
 import { ApiService } from "@/lib/api-service"
+import { normalizeMoney } from "@/lib/pricing-manager/money"
 import { appendCustomerIdQuery } from "@/lib/customer-scope"
 import type {
   PmBulkAdjustRequest,
@@ -87,10 +88,13 @@ export function buildSectionQueryString(query: PmSectionQuery): string {
   const params = new URLSearchParams()
   params.set("scope_type", query.scope.type)
   if (query.scope.id !== null) params.set("scope_id", String(query.scope.id))
-  for (const key of ["search", "category", "subcategory", "status", "sort"] as const) {
+  for (const key of ["search", "category", "subcategory", "status"] as const) {
     const value = query[key]
     if (value) params.set(key, value)
   }
+  // The built API sorts by name only: `asc` or `desc` (E addendum 3).
+  if (query.sort === "name" || query.sort === "asc") params.set("sort", "asc")
+  else if (query.sort === "-name" || query.sort === "desc") params.set("sort", "desc")
   params.set("page", String(query.page ?? 1))
   params.set("per_page", String(query.per_page ?? 25))
   return params.toString()
@@ -174,13 +178,36 @@ export async function getGroupMembers(id: number, query: { q?: string; type?: "o
 /** Endpoint 5: dry run of a join. Nothing is written. */
 export async function previewJoin(groupId: number, officeId: number): Promise<PmJoinPreview> {
   const res = await request<PmEnvelope<PmJoinPreview>>(`/groups/${groupId}/join-preview`, json("POST", { office_id: officeId }))
-  return res.data
+  return normalizeJoinPreview(res.data)
 }
 
 /** Endpoint 5: dry run of a leave. Nothing is written. */
 export async function previewLeave(groupId: number, officeId: number): Promise<PmLeavePreview> {
   const res = await request<PmEnvelope<PmLeavePreview>>(`/groups/${groupId}/leave-preview`, json("POST", { office_id: officeId }))
-  return res.data
+  return normalizeLeavePreview(res.data)
+}
+
+/** The built API sends preview amounts as numbers (`99`); the UI works with "99.00" strings. */
+export function normalizeJoinPreview(data: PmJoinPreview): PmJoinPreview {
+  return {
+    ...data,
+    replace: (data.replace ?? []).map((r) => ({ ...r, office_value: normalizeMoney(r.office_value), group_value: normalizeMoney(r.group_value) })),
+    fill_count: data.fill_count ?? 0,
+    keep_count: data.keep_count ?? 0,
+  }
+}
+
+export function normalizeLeavePreview(data: PmLeavePreview): PmLeavePreview {
+  return {
+    ...data,
+    delete: (data.delete ?? []).map((r) => ({ ...r, office_value: normalizeMoney(r.office_value), fallback_value: normalizeMoney(r.fallback_value) })),
+  }
+}
+
+/** Endpoint 17 (built as `GET /offices/{officeId}/required-addons`): only the required flags exist. */
+export async function getRequiredAddons(officeId: number): Promise<Array<{ product_id: number; addon_id: number; is_required: boolean }>> {
+  const res = await request<PmEnvelope<Array<{ product_id: number; addon_id: number; is_required: boolean }>>>(`/offices/${officeId}/required-addons`)
+  return res.data ?? []
 }
 
 /** Endpoint 10: the whole draft across scopes. */

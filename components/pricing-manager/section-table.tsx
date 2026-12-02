@@ -9,10 +9,12 @@ import { FieldDetail, useSourceLabel } from "@/components/pricing-manager/field-
 import { PriceInput, type PriceInputError } from "@/components/pricing-manager/price-input"
 import { fieldKind, groupFieldsByTab, rowDraftCount, rowHasDetail, singleEditableField } from "@/lib/pricing-manager/fields"
 import { formatMoney } from "@/lib/pricing-manager/money"
-import type { PmField, PmRow, PmScope } from "@/types/pricing-manager"
+import { pmLinkHref } from "@/lib/pricing-manager/labels"
+import type { PmField, PmRow, PmScope, PmSectionId } from "@/types/pricing-manager"
 import { cn } from "@/lib/utils"
 
 interface SectionTableProps {
+  section: PmSectionId
   rows: PmRow[]
   scope: PmScope
   canEdit: boolean
@@ -26,7 +28,7 @@ interface SectionTableProps {
   detailTabs: Record<number, string>
   onDetailTab: (recordId: number, tab: string) => void
   sort: string
-  onSort: (column: "name" | "category") => void
+  onSort: (column: "name") => void
   onCommit: (field: PmField, raw: string) => PriceInputError | null
   onClearOverride: (field: PmField) => void
   onUndoDraft: (field: PmField) => void
@@ -42,6 +44,7 @@ function ariaSort(sort: string, column: string): "ascending" | "descending" | "n
 
 /** Master/detail table: one row per record; complex records expand into their nested price table. */
 export function SectionTable({
+  section,
   rows,
   scope,
   canEdit,
@@ -65,10 +68,12 @@ export function SectionTable({
   const { t } = useTranslation()
   const sourceLabel = useSourceLabel()
   const showSource = scope.type !== "lab"
-  const columns = 4 + (showSource ? 1 : 0) + (canEdit ? 1 : 0)
+  // The built API does not resolve categories yet (E addendum 3): hide the column when no row has one.
+  const showCategory = rows.some((r) => !!r.record.category || !!r.record.subcategory)
+  const columns = 3 + (showCategory ? 1 : 0) + (showSource ? 1 : 0) + (canEdit ? 1 : 0)
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.record.id))
 
-  const sortHead = (column: "name" | "category", label: string) => {
+  const sortHead = (column: "name", label: string) => {
     const state = ariaSort(sort, column)
     const Icon = state === "ascending" ? ArrowUp : state === "descending" ? ArrowDown : ArrowUpDown
     return (
@@ -104,7 +109,7 @@ export function SectionTable({
                 </th>
               ) : null}
               {sortHead("name", t("pricingManager.table.record", "Name"))}
-              {sortHead("category", t("pricingManager.table.category", "Category"))}
+              {showCategory ? <th className="px-4 py-3 text-left font-semibold">{t("pricingManager.table.category", "Category")}</th> : null}
               <th className="px-4 py-3 text-left font-semibold">{t("pricingManager.table.effectivePrice", "Effective price")}</th>
               {showSource ? <th className="px-4 py-3 text-left font-semibold">{t("pricingManager.table.source", "Source")}</th> : null}
               <th className="w-28 px-4 py-3 text-right">
@@ -147,10 +152,12 @@ export function SectionTable({
                       <div className="font-semibold text-gray-900">{row.record.name}</div>
                       {row.record.code ? <div className="text-base text-gray-600">{row.record.code}</div> : null}
                     </td>
-                    <td className="px-4 py-3 text-gray-800">
-                      <div>{row.record.category ?? ""}</div>
-                      {row.record.subcategory ? <div className="text-base text-gray-600">{row.record.subcategory}</div> : null}
-                    </td>
+                    {showCategory ? (
+                      <td className="px-4 py-3 text-gray-800">
+                        <div>{row.record.category ?? ""}</div>
+                        {row.record.subcategory ? <div className="text-base text-gray-600">{row.record.subcategory}</div> : null}
+                      </td>
+                    ) : null}
                     <td className="px-4 py-3">
                       {single ? (
                         <PriceInput
@@ -195,9 +202,9 @@ export function SectionTable({
                     ) : null}
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        {row.record.pm_link ? (
+                        {pmLinkHref(row.record.pm_link, section) ? (
                           <Link
-                            href={row.record.pm_link}
+                            href={pmLinkHref(row.record.pm_link, section) as string}
                             data-testid={`pm-eye-${id}`}
                             aria-label={t("pricingManager.table.openInPm", "Open {{name}} in Product Management", { name: row.record.name })}
                             title={t("pricingManager.table.openInPmShort", "Open in Product Management")}

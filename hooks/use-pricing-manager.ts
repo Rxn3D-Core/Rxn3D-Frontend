@@ -10,6 +10,7 @@ import {
   deleteGroup,
   getDraft,
   getGroupMembers,
+  getRequiredAddons,
   getReview,
   getScopes,
   getSection,
@@ -52,6 +53,7 @@ export const pricingKeys = {
   members: (customerId: string | null, groupId: number, q: string) =>
     [PRICING_MANAGER_KEY, customerId, "members", groupId, q] as const,
   review: (customerId: string | null) => [PRICING_MANAGER_KEY, customerId, "review"] as const,
+  required: (customerId: string | null, officeId: number) => [PRICING_MANAGER_KEY, customerId, "required", officeId] as const,
 }
 
 export function usePricingSection(section: PmSectionId, query: PmSectionQuery, enabled = true) {
@@ -227,5 +229,17 @@ export function usePricingReview(enabled = true) {
     ...FRESH_LIST_QUERY_OPTIONS,
     retry: retryUnlessClientError,
     enabled,
+  })
+}
+
+/** Published required-add-on flags of one office (E endpoint 17). A failure (BE-5 not deployed) just means no checkbox. */
+export function useRequiredAddons(officeId: number | null, enabled = true) {
+  const customerId = getActiveCustomerId()
+  return useQuery({
+    queryKey: pricingKeys.required(customerId, officeId ?? 0),
+    queryFn: () => getRequiredAddons(officeId as number),
+    ...FRESH_LIST_QUERY_OPTIONS,
+    retry: false,
+    enabled: enabled && officeId !== null,
   })
 }

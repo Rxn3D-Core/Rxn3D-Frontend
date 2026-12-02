@@ -72,15 +72,24 @@ export interface PmField {
   readonly: boolean
 }
 
+export interface PmEntityLink {
+  entity: string
+  id: number
+}
+
 export interface PmRecord {
   id: number
   name: string
   code: string | null
   category: string | null
   subcategory?: string | null
+  subcategory_id?: number | null
   status?: string | null
-  /** Path of the record's Product Management editor (the eye action). */
-  pm_link: string | null
+  /**
+   * The record's Product Management editor (the eye action). The built API sends an entity reference
+   * `{ entity, id }` (E addendum 3); a plain path string is accepted too.
+   */
+  pm_link: string | PmEntityLink | null
 }
 
 export interface PmRow {
@@ -222,26 +231,36 @@ export interface PmJoinReplaceRow {
   label: string
   record_name?: string | null
   office_value: PmMoney
+  office_mode?: PmRepeatMode | null
   group_value: PmMoney
+  group_mode?: PmRepeatMode | null
 }
 
 export interface PmJoinPreview {
+  /** The office's own prices the group would overwrite if the user chose to (the default keeps them). */
   replace: PmJoinReplaceRow[]
   fill_count: number
+  /** Office prices kept by default. */
   keep_count: number
+  /** Group-marked rows that would be refreshed from the group. */
+  refresh_count?: number
 }
 
+/** A group-marked row on the office that leaving would delete. */
 export interface PmLeaveRow {
   field_key: string
   label: string
   record_name?: string | null
-  group_value: PmMoney
+  /** The value the office currently has from the group. */
+  office_value: PmMoney
+  office_mode?: PmRepeatMode | null
   /** What the office falls back to after leaving (Lab Default). */
   fallback_value: PmMoney
 }
 
 export interface PmLeavePreview {
   delete: PmLeaveRow[]
+  keep_count?: number
 }
 
 // ---------------------------------------------------------------------------
