@@ -1296,10 +1296,10 @@
     "draft": {
       "count": "Unpublished draft changes: {{count}}",
       "none": "No draft changes",
+      "saveFailed": "Could not save the draft change",
       "staleTitle": "Some draft changes are out of date",
       "staleBody": "Another admin changed the price after you started this edit. Review it before you publish.",
-      "conflict": "The draft was changed by someone else",
-      "saveFailed": "Could not save the draft change"
+      "conflict": "The draft was changed by someone else"
     },
     "filters": {
       "search": "Search",
@@ -1335,6 +1335,17 @@
       "after": "After",
       "skipped": "{{count}} fields were skipped (blank, inactive or not applicable)."
     },
+    "scope": {
+      "chooseOffice": "Search for an office to see and edit its prices.",
+      "chooseGroup": "Choose a group to see and edit its prices.",
+      "labDefault": "Lab Default",
+      "group": "Group",
+      "office": "Individual Connection",
+      "connections": "Individual Connections",
+      "groups": "Groups",
+      "label": "Pricing scope",
+      "comingNext": "Not available yet"
+    },
     "loadingSection": "Loading prices...",
     "disabled": "The Pricing Manager is not turned on for your lab yet.",
     "error": "Could not load prices.",
@@ -1347,20 +1358,12 @@
       "page": "Page {{page}} of {{last}}",
       "next": "Next"
     },
-    "scope": {
-      "labDefault": "Lab Default",
-      "group": "Group",
-      "office": "Individual Connection",
-      "connections": "Individual Connections",
-      "groups": "Groups",
-      "label": "Pricing scope",
-      "comingNext": "Not available yet"
-    },
     "common": {
       "cancel": "Cancel"
     },
     "price": {
       "notSet": "Not set",
+      "undoDraft": "Undo",
       "errorInvalid": "Enter a price such as 12.50.",
       "errorNegative": "Enter a price of zero or more.",
       "errorTooLarge": "That price is too large.",
@@ -1370,7 +1373,6 @@
       "inputLabel": "{{label}} price",
       "notSetInherits": "Not set (inherits)",
       "pendingClear": "Override will be cleared",
-      "undoDraft": "Undo",
       "clearOverride": "Clear Override",
       "draft": "Draft"
     },
@@ -1380,7 +1382,7 @@
       "category": "Category",
       "effectivePrice": "Effective price",
       "source": "Source",
-      "actions": "Details and Product Management link",
+      "actions": "Actions",
       "selectRow": "Select {{name}}",
       "hideDetail": "Hide pricing detail",
       "showDetail": "Show pricing detail",
@@ -1400,10 +1402,80 @@
       "group": "Group",
       "labDefault": "Lab Default"
     },
+    "groups": {
+      "createFailed": "Could not create the group.",
+      "renameFailed": "Could not rename the group.",
+      "deleteFailed": "Only an empty group can be deleted.",
+      "title": "Manage Groups",
+      "description": "A group is a price template for offices. One office can be in one group.",
+      "list": "Groups",
+      "newName": "Group name",
+      "create": "Create group",
+      "new": "New group",
+      "loading": "Loading groups...",
+      "empty": "No groups yet.",
+      "memberCount": "Members: {{count}}",
+      "members": "Members",
+      "pick": "Choose a group, or create one.",
+      "name": "Group name",
+      "deleteAsk": "Delete this group?",
+      "deleteYes": "Delete",
+      "deleteBlocked": "Only an empty group can be deleted. Remove its members first.",
+      "delete": "Delete group",
+      "addOffice": "Add an office to this group",
+      "searchMembers": "Search members",
+      "searchMembersPlaceholder": "Search by name",
+      "member": "Member",
+      "type": "Type",
+      "ownPrices": "Own prices",
+      "typeOffice": "Office",
+      "pendingJoin": "Joins when published",
+      "pendingLeave": "Leaves when published",
+      "remove": "Remove",
+      "noMemberMatch": "No members match your search.",
+      "noMembers": "This group has no members yet.",
+      "label": "Group",
+      "choose": "Choose a group"
+    },
+    "membership": {
+      "staged": "Added to the draft",
+      "stagedBody": "The group changes when you publish.",
+      "previewFailed": "Could not load the preview.",
+      "joinTitle": "Add {{office}} to {{group}}",
+      "leaveTitle": "Remove {{office}} from {{group}}",
+      "draftNote": "This is added to your draft. Prices change only when you publish.",
+      "addToDraft": "Add to draft",
+      "moveNote": "An office can be in one group only. It leaves {{from}} when it joins {{to}}.",
+      "loading": "Loading the preview...",
+      "joinSummary": "{{replaceCount}} office prices would be replaced by group prices, {{fillCount}} blank prices would be filled from the group, {{keepCount}} are kept.",
+      "choose": "Office prices that conflict",
+      "keepOwn": "Keep my office prices (recommended)",
+      "replace": "Replace the selected office prices with the group prices",
+      "select": "Replace",
+      "officePrice": "Office price",
+      "groupPrice": "Group price",
+      "replaceRow": "Replace {{name}}",
+      "leaveSummary": "{{count}} group prices on this office would be removed. The office then uses the Lab Default price.",
+      "fallback": "Lab Default after leaving",
+      "leaveKeep": "Prices set for this office alone are kept."
+    },
+    "connection": {
+      "fallbackName": "Office {{id}}",
+      "label": "Connection",
+      "inGroup": "Pricing group: {{name}}",
+      "noGroup": "No group assigned",
+      "placeholder": "Search offices by name",
+      "loading": "Loading offices...",
+      "noResults": "No offices match your search."
+    },
     "modal": {
       "restore": "Restore",
       "maximize": "Maximize",
       "close": "Close"
+    },
+    "required": {
+      "label": "Require {{addon}} for this office on {{product}}",
+      "text": "Required for this office"
     },
     "entry": {
       "text": "Edit the prices of these records for your lab, offices and groups.",

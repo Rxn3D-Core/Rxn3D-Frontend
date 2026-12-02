@@ -6,8 +6,17 @@ import { getActiveCustomerId } from "@/lib/customer-scope"
 import { patchFieldDraft } from "@/lib/pricing-manager/fields"
 import {
   bulkAdjust,
+  createGroup,
+  deleteGroup,
   getDraft,
+  getGroupMembers,
+  getReview,
+  getScopes,
   getSection,
+  listGroups,
+  previewJoin,
+  previewLeave,
+  renameGroup,
   PricingManagerApiError,
   removeDraftEntries,
   saveDraftEntries,
@@ -17,6 +26,7 @@ import type {
   PmDraftEntryInput,
   PmDraftEntryKey,
   PmDraftOverlay,
+  PmScopesQuery,
   PmSectionId,
   PmSectionQuery,
   PmSectionResponse,
@@ -37,6 +47,11 @@ export const pricingKeys = {
   section: (customerId: string | null, section: PmSectionId, query: PmSectionQuery) =>
     [PRICING_MANAGER_KEY, customerId, "section", section, query.scope.type, query.scope.id, query] as const,
   draft: (customerId: string | null) => [PRICING_MANAGER_KEY, customerId, "draft"] as const,
+  scopes: (customerId: string | null, query: PmScopesQuery) => [PRICING_MANAGER_KEY, customerId, "scopes", query] as const,
+  groups: (customerId: string | null) => [PRICING_MANAGER_KEY, customerId, "groups"] as const,
+  members: (customerId: string | null, groupId: number, q: string) =>
+    [PRICING_MANAGER_KEY, customerId, "members", groupId, q] as const,
+  review: (customerId: string | null) => [PRICING_MANAGER_KEY, customerId, "review"] as const,
 }
 
 export function usePricingSection(section: PmSectionId, query: PmSectionQuery, enabled = true) {
@@ -144,5 +159,73 @@ export function useBulkAdjust() {
     onSuccess: (_result, body) => {
       if (!body.preview) void queryClient.invalidateQueries({ queryKey: pricingKeys.all(customerId) })
     },
+  })
+}
+
+/** Connection selector data. Searching is server side: partial, case-insensitive. */
+export function useScopes(query: PmScopesQuery, enabled = true) {
+  const customerId = getActiveCustomerId()
+  return useQuery({
+    queryKey: pricingKeys.scopes(customerId, query),
+    queryFn: () => getScopes(query),
+    ...FRESH_LIST_QUERY_OPTIONS,
+    placeholderData: keepPreviousData,
+    retry: retryUnlessClientError,
+    enabled,
+  })
+}
+
+export function useGroups(enabled = true) {
+  const customerId = getActiveCustomerId()
+  return useQuery({
+    queryKey: pricingKeys.groups(customerId),
+    queryFn: listGroups,
+    ...FRESH_LIST_QUERY_OPTIONS,
+    retry: retryUnlessClientError,
+    enabled,
+  })
+}
+
+export function useGroupMembers(groupId: number | null, q: string, enabled = true) {
+  const customerId = getActiveCustomerId()
+  return useQuery({
+    queryKey: pricingKeys.members(customerId, groupId ?? 0, q),
+    queryFn: () => getGroupMembers(groupId as number, { q: q || undefined }),
+    ...FRESH_LIST_QUERY_OPTIONS,
+    retry: retryUnlessClientError,
+    enabled: enabled && groupId !== null,
+  })
+}
+
+/** Create, rename and delete of groups are immediate (names are not prices). */
+export function useGroupMutations() {
+  const queryClient = useQueryClient()
+  const customerId = getActiveCustomerId()
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: pricingKeys.all(customerId) })
+  return {
+    create: useMutation({ mutationFn: (name: string) => createGroup(name), onSuccess: refresh }),
+    rename: useMutation({ mutationFn: ({ id, name }: { id: number; name: string }) => renameGroup(id, name), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (id: number) => deleteGroup(id), onSuccess: refresh }),
+  }
+}
+
+/** Dry runs. They never write, so no cache is touched. */
+export function useJoinPreview() {
+  return useMutation({ mutationFn: ({ groupId, officeId }: { groupId: number; officeId: number }) => previewJoin(groupId, officeId) })
+}
+
+export function useLeavePreview() {
+  return useMutation({ mutationFn: ({ groupId, officeId }: { groupId: number; officeId: number }) => previewLeave(groupId, officeId) })
+}
+
+/** The whole draft across scopes (also used to mark pending joins and leaves in the group panel). */
+export function usePricingReview(enabled = true) {
+  const customerId = getActiveCustomerId()
+  return useQuery({
+    queryKey: pricingKeys.review(customerId),
+    queryFn: getReview,
+    ...FRESH_LIST_QUERY_OPTIONS,
+    retry: retryUnlessClientError,
+    enabled,
   })
 }

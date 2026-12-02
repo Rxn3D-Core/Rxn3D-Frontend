@@ -109,7 +109,7 @@
   ],
   "groups": [
     { "id": 1, "name": "Preferred Partners", "template": { "teeth_per_tooth:1": "85.00" } },
-    { "id": 2, "name": "Standard Accounts", "template": {} },
+    { "id": 2, "name": "Standard Accounts", "template": { "teeth_per_tooth:1": "80.00" } },
     { "id": 3, "name": "Regional Partners", "template": {} }
   ],
   "officeOverrides": {

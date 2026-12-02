@@ -8,26 +8,30 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { BulkAdjustModal } from "@/components/pricing-manager/bulk-adjust-modal"
 import { InvoiceModeBanner } from "@/components/pricing-manager/invoice-mode-banner"
+import { ManageGroupsModal } from "@/components/pricing-manager/manage-groups-modal"
+import { RequiredAddonCheckbox } from "@/components/pricing-manager/required-addon-checkbox"
 import { ScopeBar } from "@/components/pricing-manager/scope-bar"
+import { ScopePicker } from "@/components/pricing-manager/scope-picker"
 import { SectionNav } from "@/components/pricing-manager/section-nav"
 import { SectionTable } from "@/components/pricing-manager/section-table"
 import { useAuth } from "@/contexts/auth-context"
 import { usePricingDraft, usePricingSection } from "@/hooks/use-pricing-manager"
 import { usePricingEdits } from "@/hooks/use-pricing-edits"
 import { pricingManagerAccess } from "@/lib/pricing-manager/access"
-import { rowHasDetail, STAGE_ONLY_TABS } from "@/lib/pricing-manager/fields"
+import { fieldKind, requiredFieldFor, rowHasDetail, STAGE_ONLY_TABS } from "@/lib/pricing-manager/fields"
 import { PRICING_MANAGER_PATH, parseSection, sectionsForView, type InvoiceView } from "@/lib/pricing-manager/sections"
 import { readUiValue, writeUiValue } from "@/lib/pricing-manager/ui-storage"
 import { isPricingManagerDisabled, isPricingManagerForbidden } from "@/services/pricing-manager-service"
-import type { PmScope, PmScopeType, PmSectionId } from "@/types/pricing-manager"
+import type { PmField, PmRow, PmScope, PmScopeType, PmSectionId } from "@/types/pricing-manager"
 
 const PER_PAGE_OPTIONS = [25, 50, 100] as const
 const ALL = "__all__"
 
+/** `?scope=office&scope_id=7`. A non-lab scope without an id means "choose one first". */
 function parseScope(params: URLSearchParams): PmScope {
   const type = params.get("scope")
   const id = Number(params.get("scope_id"))
-  if ((type === "office" || type === "group") && Number.isFinite(id) && id > 0) return { type, id }
+  if (type === "office" || type === "group") return { type, id: Number.isFinite(id) && id > 0 ? id : null }
   return { type: "lab", id: null }
 }
 
@@ -72,9 +76,9 @@ export function PricingManagerPage() {
       if (next.scope) {
         params.delete("scope")
         params.delete("scope_id")
-        if (next.scope.type !== "lab" && next.scope.id !== null) {
+        if (next.scope.type !== "lab") {
           params.set("scope", next.scope.type)
-          params.set("scope_id", String(next.scope.id))
+          if (next.scope.id !== null) params.set("scope_id", String(next.scope.id))
         }
       }
       router.replace(`${pathname}?${params.toString()}`, { scroll: false })
@@ -100,6 +104,7 @@ export function PricingManagerPage() {
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [detailTabs, setDetailTabs] = useState<Record<number, string>>({})
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [groupsOpen, setGroupsOpen] = useState(false)
 
   const scopeKey = `${scope.type}:${scope.id ?? 0}`
   useEffect(() => {
@@ -112,7 +117,9 @@ export function PricingManagerPage() {
   }, [section, scopeKey])
 
   const query = { scope, search, category, status, sort, page, per_page: perPage }
-  const sectionQuery = usePricingSection(section, query, access !== "none")
+  // A non-lab scope needs a chosen office or group before there is anything to load.
+  const scopeChosen = scope.type === "lab" || scope.id !== null
+  const sectionQuery = usePricingSection(section, query, access !== "none" && scopeChosen)
   const draftQuery = usePricingDraft(access !== "none")
   const draft = draftQuery.data ?? null
   const edits = usePricingEdits(scope, canEdit, draft?.version)
@@ -166,7 +173,25 @@ export function PricingManagerPage() {
     )
   }
 
-  const enabledScopes: PmScopeType[] = ["lab"]
+  const enabledScopes: PmScopeType[] = ["lab", "office", "group"]
+
+  /** Required add-on checkbox: Individual Connections only, next to an add-on's price, when the backend sends the flag. */
+  const renderFieldExtra = (field: PmField, row: PmRow) => {
+    if (scope.type !== "office") return null
+    const flag = requiredFieldFor(row.fields, field)
+    if (!flag || fieldKind(flag) !== "required") return null
+    return (
+      <RequiredAddonCheckbox
+        field={flag}
+        scope={scope}
+        canEdit={canEdit}
+        recordName={row.record.name}
+        addonLabel={field.label}
+        onSave={edits.saveEntry}
+        onUndo={edits.undoKey}
+      />
+    )
+  }
 
   return (
     <div className="flex h-full min-h-0" data-testid="pricing-manager-page">
@@ -205,7 +230,9 @@ export function PricingManagerPage() {
 
         <InvoiceModeBanner value={invoiceView} onChange={setInvoiceView} />
 
-        <ScopeBar value={scope.type} enabled={enabledScopes} onChange={(type) => setUrl({ scope: { type, id: null } })} />
+        <ScopeBar value={scope.type} enabled={enabledScopes} onChange={(type) => setUrl({ scope: { type, id: null } })}>
+          <ScopePicker scope={scope} onPick={(next) => setUrl({ scope: next })} onManageGroups={() => setGroupsOpen(true)} />
+        </ScopeBar>
 
         <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" data-testid="pm-filters">
           <label className="flex min-w-[240px] flex-1 flex-col gap-1 text-base font-medium text-gray-800">
@@ -308,7 +335,13 @@ export function PricingManagerPage() {
           </div>
         ) : null}
 
-        {sectionQuery.isLoading ? (
+        {!scopeChosen ? (
+          <div data-testid="pm-choose-scope" className="rounded-lg border-[1.5px] border-dashed border-[#E0E0E0] bg-white p-8 text-center text-base text-gray-700">
+            {scope.type === "office"
+              ? t("pricingManager.scope.chooseOffice", "Search for an office to see and edit its prices.")
+              : t("pricingManager.scope.chooseGroup", "Choose a group to see and edit its prices.")}
+          </div>
+        ) : sectionQuery.isLoading ? (
           <div data-testid="pm-loading" className="flex items-center justify-center gap-2 py-12 text-base text-gray-700">
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
             {t("pricingManager.loadingSection", "Loading prices...")}
@@ -349,6 +382,7 @@ export function PricingManagerPage() {
             onCommit={edits.onCommit}
             onClearOverride={edits.onClearOverride}
             onUndoDraft={edits.onUndoDraft}
+            renderFieldExtra={renderFieldExtra}
           />
         )}
 
@@ -375,6 +409,8 @@ export function PricingManagerPage() {
           </div>
         ) : null}
       </main>
+
+      <ManageGroupsModal open={groupsOpen} onOpenChange={setGroupsOpen} canEdit={canEdit} initialGroupId={scope.type === "group" ? scope.id : null} />
 
       {canEdit ? (
         <BulkAdjustModal

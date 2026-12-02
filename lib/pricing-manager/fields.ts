@@ -39,7 +39,9 @@ export interface FieldView {
 export function fieldView(field: PmField, canEdit: boolean): FieldView {
   const draft = field.draft
   const pendingClear = !!draft && draft.op === "clear"
-  const value = draft && draft.op === "set" ? (draft.value ?? null) : pendingClear ? null : (field.value ?? null)
+  // A `clear` draft may carry the value the scope inherits afterwards (group value, else Lab Default); show it when sent.
+  const value =
+    draft && draft.op === "set" ? (draft.value ?? null) : pendingClear ? (draft?.value ?? null) : (field.value ?? null)
   return {
     value,
     state: moneyState(value),

@@ -17,7 +17,14 @@ import type {
   PmDraftEntryKey,
   PmDraftSummary,
   PmEnvelope,
+  PmGroup,
+  PmGroupMember,
+  PmJoinPreview,
+  PmLeavePreview,
+  PmReview,
   PmSaveEntriesResult,
+  PmScopesData,
+  PmScopesQuery,
   PmSectionId,
   PmSectionQuery,
   PmSectionResponse,
@@ -117,5 +124,67 @@ export async function removeDraftEntries(keys: PmDraftEntryKey[]): Promise<{ ver
 /** Endpoint 9: bulk adjust. `preview: true` returns before/after without writing. */
 export async function bulkAdjust(body: PmBulkAdjustRequest): Promise<PmBulkAdjustResult> {
   const res = await request<PmEnvelope<PmBulkAdjustResult>>("/draft/bulk-adjust", json("POST", body))
+  return res.data
+}
+
+// ---------------------------------------------------------------------------
+// Scopes, groups and membership (RXN-170)
+// ---------------------------------------------------------------------------
+
+/** Endpoint 1: scope selector data (groups and connections). `q` is a partial, case-insensitive name search. */
+export async function getScopes(query: PmScopesQuery = {}): Promise<PmEnvelope<PmScopesData>> {
+  const params = new URLSearchParams()
+  if (query.q) params.set("q", query.q)
+  if (query.type) params.set("type", query.type)
+  params.set("page", String(query.page ?? 1))
+  return request<PmEnvelope<PmScopesData>>(`/scopes?${params.toString()}`)
+}
+
+/** Endpoint 3: groups. Create, rename and delete are immediate (names are not prices). */
+export async function listGroups(): Promise<PmGroup[]> {
+  const res = await request<PmEnvelope<PmGroup[]>>("/groups")
+  return res.data ?? []
+}
+
+export async function createGroup(name: string): Promise<PmGroup> {
+  const res = await request<PmEnvelope<PmGroup>>("/groups", json("POST", { name }))
+  return res.data
+}
+
+export async function renameGroup(id: number, name: string): Promise<PmGroup> {
+  const res = await request<PmEnvelope<PmGroup>>(`/groups/${id}`, json("PUT", { name }))
+  return res.data
+}
+
+/** Only an empty group can be deleted; the server answers 422 or 409 otherwise. */
+export async function deleteGroup(id: number): Promise<void> {
+  await request<PmEnvelope<unknown>>(`/groups/${id}`, json("DELETE"))
+}
+
+/** Endpoint 4: members of a group (offices only for now). */
+export async function getGroupMembers(id: number, query: { q?: string; type?: "office" } = {}): Promise<PmGroupMember[]> {
+  const params = new URLSearchParams()
+  if (query.q) params.set("q", query.q)
+  if (query.type) params.set("type", query.type)
+  const qs = params.toString()
+  const res = await request<PmEnvelope<PmGroupMember[]>>(`/groups/${id}/members${qs ? `?${qs}` : ""}`)
+  return res.data ?? []
+}
+
+/** Endpoint 5: dry run of a join. Nothing is written. */
+export async function previewJoin(groupId: number, officeId: number): Promise<PmJoinPreview> {
+  const res = await request<PmEnvelope<PmJoinPreview>>(`/groups/${groupId}/join-preview`, json("POST", { office_id: officeId }))
+  return res.data
+}
+
+/** Endpoint 5: dry run of a leave. Nothing is written. */
+export async function previewLeave(groupId: number, officeId: number): Promise<PmLeavePreview> {
+  const res = await request<PmEnvelope<PmLeavePreview>>(`/groups/${groupId}/leave-preview`, json("POST", { office_id: officeId }))
+  return res.data
+}
+
+/** Endpoint 10: the whole draft across scopes. */
+export async function getReview(): Promise<PmReview> {
+  const res = await request<PmEnvelope<PmReview>>("/draft/review")
   return res.data
 }
