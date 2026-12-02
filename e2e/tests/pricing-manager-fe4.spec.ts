@@ -114,7 +114,7 @@ test.describe("Repeat Stages @ laptop", () => {
     expect(entry).toMatchObject({ scope_id: 105, field_key: "repeat:5:first", mode: "fixed", value: "5.00" })
     // Back to inherit removes the pointless draft.
     await page.getByTestId("pm-repeat-repeat:5:first-mode").selectOption("inherit")
-    await expect(page.getByTestId("pm-draft-indicator")).toContainText("No draft changes")
+    await expect(page.getByTestId("pm-draft-indicator")).toHaveCount(0)
 
     // Group scope, Preferred Partners.
     await openRepeat(page, "&scope=group&scope_id=1")

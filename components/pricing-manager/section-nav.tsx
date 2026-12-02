@@ -29,7 +29,7 @@ export function SectionNav({ sections, active, onSelect }: SectionNavProps) {
                 onClick={() => onSelect(section.id)}
                 className={cn(
                   "relative min-h-[44px] px-4 text-base font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]",
-                  isActive ? "text-[#1162A8] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[#1162A8]" : "text-gray-700 hover:text-[#1162A8]",
+                  isActive ? "text-[#1162A8] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#1162A8]" : "text-gray-600 hover:text-gray-800",
                 )}
               >
                 {label}

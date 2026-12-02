@@ -98,9 +98,10 @@ export function buildSectionQueryString(query: PmSectionQuery): string {
     const value = query[key]
     if (value) params.set(key, value)
   }
-  // The built API sorts by name only: `asc` or `desc` (E addendum 3).
-  if (query.sort === "name" || query.sort === "asc") params.set("sort", "asc")
-  else if (query.sort === "-name" || query.sort === "desc") params.set("sort", "desc")
+  // `name`, `code`, `category`, `stage_type` or `price`, a leading `-` for descending. Anything else is left out, which keeps
+  // the section's own order (stages by sequence, the rest by name).
+  if (query.sort && /^-?(name|code|category|stage_type|price)$/.test(query.sort)) params.set("sort", query.sort)
+  else if (query.sort === "asc" || query.sort === "desc") params.set("sort", query.sort === "asc" ? "name" : "-name")
   params.set("page", String(query.page ?? 1))
   params.set("per_page", String(query.per_page ?? 25))
   return params.toString()
