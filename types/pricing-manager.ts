@@ -169,15 +169,20 @@ export interface PmDraftSummary {
 
 export interface PmSaveEntriesResult {
   version: number
-  /** Entries whose base value changed since they were edited. */
+  /** Keys that replaced another admin's draft edit. */
   stale: PmDraftEntryKey[]
+  /** A stale `if_version` is a warning, never a block (BE-3 addendum 1). */
+  warnings?: Array<{ code: string; expected_version?: number; current_version?: number }>
 }
 
 export type PmBulkAdjustType = "percent" | "amount" | "set"
 
 export interface PmBulkAdjustRequest {
   preview: boolean
+  /** The section the record ids belong to (the built API needs it, BE-3 addendum 3). */
+  section: PmSectionId
   scope: PmScope
+  /** `components` are price types such as `stage_price`, the part of a field key before the first colon. */
   selection: { record_ids: number[]; components: string[] }
   adjust: { type: PmBulkAdjustType; value: string; rounding: "half_up" }
 }

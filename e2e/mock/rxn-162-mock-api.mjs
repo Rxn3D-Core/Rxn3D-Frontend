@@ -251,7 +251,7 @@ function bulkAdjust(body) {
     if (!ids.has(rec.id)) continue
     for (const def of rec.fields) {
       if ((def.kind ?? "price") !== "price") continue
-      if (comps.size && !comps.has(def.tab ?? "details") && def.tab !== null) continue
+      if (comps.size && !comps.has(def.key.split(":")[0])) continue
       if (seen.has(def.key)) continue
       seen.add(def.key)
       if (def.applicable === false) {

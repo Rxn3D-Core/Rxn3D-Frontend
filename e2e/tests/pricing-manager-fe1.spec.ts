@@ -173,6 +173,9 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     const requests = await mockRequests(page)
     const calls = requests.filter((r) => r.path === "/draft/bulk-adjust")
     expect(calls.map((c) => c.body.preview)).toEqual([true, false])
+    // The built API needs the section and price types (not tab names).
+    expect(calls[0].body.section).toBe("products")
+    expect(calls[0].body.selection.components).toEqual(["product_base"])
   })
 
   test("invoice view toggle is display only and hides stage-only prices", async ({ page }) => {

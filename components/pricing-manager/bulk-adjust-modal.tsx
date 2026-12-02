@@ -6,17 +6,17 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { PmModal } from "@/components/pricing-manager/pm-modal"
-import { useTabLabel } from "@/components/pricing-manager/field-detail"
 import { useBulkAdjust } from "@/hooks/use-pricing-manager"
 import { useToast } from "@/hooks/use-toast"
 import { fieldKind, groupFieldsByTab } from "@/lib/pricing-manager/fields"
-import { tabSlug } from "@/lib/pricing-manager/labels"
+import { humanizeId, priceTypeOf, tabSlug } from "@/lib/pricing-manager/labels"
 import { formatMoney, parseMoneyInput } from "@/lib/pricing-manager/money"
-import type { PmBulkAdjustResult, PmBulkAdjustType, PmRow, PmScope } from "@/types/pricing-manager"
+import type { PmBulkAdjustResult, PmBulkAdjustType, PmRow, PmScope, PmSectionId } from "@/types/pricing-manager"
 
 interface BulkAdjustModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  section: PmSectionId
   scope: PmScope
   /** The rows the user ticked. */
   rows: PmRow[]
@@ -29,16 +29,19 @@ interface BulkAdjustModalProps {
  * adjustment to the draft. Blank, inactive and non-applicable fields are skipped by the server.
  * The preview never writes; "Add to draft" repeats the same request with `preview: false`.
  */
-export function BulkAdjustModal({ open, onOpenChange, scope, rows, hiddenTabs, onApplied }: BulkAdjustModalProps) {
+export function BulkAdjustModal({ open, onOpenChange, section, scope, rows, hiddenTabs, onApplied }: BulkAdjustModalProps) {
   const { t } = useTranslation()
   const { toast } = useToast()
-  const tabLabel = useTabLabel()
   const adjust = useBulkAdjust()
 
+  // Price types (`stage_price`, `addon_price`, ...) of the fields that apply in the ticked rows, even when a row is collapsed.
   const components = useMemo(() => {
-    const tabs = new Set<string>()
-    for (const row of rows) for (const g of groupFieldsByTab(row.fields.filter((f) => fieldKind(f) === "price"), hiddenTabs)) tabs.add(g.tab)
-    return [...tabs]
+    const types = new Set<string>()
+    for (const row of rows) {
+      const fields = groupFieldsByTab(row.fields.filter((f) => fieldKind(f) === "price"), hiddenTabs).flatMap((g) => g.fields)
+      for (const f of fields) types.add(priceTypeOf(f.field_key))
+    }
+    return [...types]
   }, [rows, hiddenTabs])
 
   const [chosen, setChosen] = useState<string[]>([])
@@ -65,6 +68,7 @@ export function BulkAdjustModal({ open, onOpenChange, scope, rows, hiddenTabs, o
 
   const body = (preview: boolean) => ({
     preview,
+    section,
     scope,
     selection: { record_ids: rows.map((r) => r.record.id), components: chosen },
     adjust: {
@@ -145,7 +149,7 @@ export function BulkAdjustModal({ open, onOpenChange, scope, rows, hiddenTabs, o
                   data-testid={`pm-bulk-component-${tabSlug(tab)}`}
                   className="h-5 w-5"
                 />
-                {tabLabel(tab)}
+                {t(`pricingManager.priceTypes.${tab}`, humanizeId(tab))}
               </label>
             ))}
           </div>
