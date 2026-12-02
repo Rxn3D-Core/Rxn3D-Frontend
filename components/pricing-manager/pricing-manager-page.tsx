@@ -1,9 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { BadgeDollarSign, ChevronsDownUp, ChevronsUpDown, History, Layers, Loader2, Search, ShieldAlert, SlidersHorizontal, X } from "lucide-react"
+import { BadgeDollarSign, ChevronsDownUp, ChevronsUpDown, Layers, Loader2, Search, ShieldAlert, SlidersHorizontal, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -14,6 +13,7 @@ import { RequiredAddonCheckbox } from "@/components/pricing-manager/required-add
 import { RepeatStagesTable } from "@/components/pricing-manager/repeat-stages-table"
 import { PublicationsModal } from "@/components/pricing-manager/publications-modal"
 import { ReviewModal } from "@/components/pricing-manager/review-modal"
+import { nextSort } from "@/components/pricing-manager/sort-head"
 import { ScopePicker } from "@/components/pricing-manager/scope-picker"
 import { SectionNav } from "@/components/pricing-manager/section-nav"
 import { SectionTable } from "@/components/pricing-manager/section-table"
@@ -25,7 +25,7 @@ import { requiredFieldFor, rowHasDetail, STAGE_ONLY_TABS } from "@/lib/pricing-m
 import { PRICING_MANAGER_PATH, parseSection, sectionsForView, type InvoiceView } from "@/lib/pricing-manager/sections"
 import { useViewerTimeZone } from "@/lib/timezone/use-viewer-time-zone"
 import { isPricingManagerDisabled, isPricingManagerForbidden } from "@/services/pricing-manager-service"
-import type { PmField, PmRow, PmScope, PmSectionId } from "@/types/pricing-manager"
+import type { PmField, PmRow, PmScope, PmSectionId, PmSortKey } from "@/types/pricing-manager"
 
 const PER_PAGE_OPTIONS = [25, 50, 100] as const
 const ALL = "__all__"
@@ -89,7 +89,8 @@ export function PricingManagerPage() {
   const [category, setCategory] = useState("")
   const [subcategory, setSubcategory] = useState("")
   const [status, setStatus] = useState("")
-  const [sort, setSort] = useState("name")
+  // "" = the section's own order (stages by sequence, the rest by name); a header click goes ascending, descending, back.
+  const [sort, setSort] = useState("")
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState<number>(25)
 
@@ -185,7 +186,10 @@ export function PricingManagerPage() {
   const allExpanded = expandableIds.length > 0 && expandableIds.every((id) => expanded.has(id))
   const selectedRows = rows.filter((r) => selected.has(r.record.id))
 
-  const onSort = (column: "name") => setSort((prev) => (prev === column ? `-${column}` : column))
+  const onSort = (column: PmSortKey) => {
+    setSort((prev) => nextSort(prev, column))
+    setPage(1)
+  }
   const toggleSelected = (id: number) =>
     setSelected((prev) => {
       const next = new Set(prev)
@@ -280,26 +284,12 @@ export function PricingManagerPage() {
                 {t("pricingManager.publications.open", "Publications: {{count}}", { count: batchesQuery.data.length })}
               </Button>
             ) : null}
-            <Link
-              href={`${PRICING_MANAGER_PATH}/change-logs`}
-              data-testid="pm-change-logs-link"
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg px-3 text-base font-medium text-[#1162A8] hover:bg-[#dfeefb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
-            >
-              <History className="h-5 w-5" aria-hidden="true" />
-              {t("pricingManager.logs.link", "Price Change Logs")}
-            </Link>
-            <span
-              data-testid="pm-draft-indicator"
-              className={
-                draft && draft.entries_count > 0
-                  ? "whitespace-nowrap rounded-full bg-[#FFF1D6] px-3 py-1 text-base font-medium text-[#8A5200]"
-                  : "whitespace-nowrap rounded-full bg-gray-100 px-3 py-1 text-base text-gray-700"
-              }
-            >
-              {draft && draft.entries_count > 0
-                ? t("pricingManager.draft.count", "Unpublished draft changes: {{count}}", { count: draft.entries_count })
-                : t("pricingManager.draft.none", "No draft changes")}
-            </span>
+            {/* Only shown when there is something to publish; the log lives in the side menu. */}
+            {draft && draft.entries_count > 0 ? (
+              <span data-testid="pm-draft-indicator" className="whitespace-nowrap rounded-full bg-[#FFF1D6] px-3 py-1 text-base font-medium text-[#8A5200]">
+                {t("pricingManager.draft.count", "Unpublished draft changes: {{count}}", { count: draft.entries_count })}
+              </span>
+            ) : null}
           </div>
         </header>
       <SectionNav sections={visibleSections} active={section} onSelect={(id) => setUrl({ section: id })} />
@@ -312,27 +302,6 @@ export function PricingManagerPage() {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-base text-gray-700" data-testid="pm-filters">
-          <span className="font-medium">{t("pricingManager.filters.show", "Show")}</span>
-          <Select
-            value={String(perPage)}
-            onValueChange={(v) => {
-              setPerPage(Number(v))
-              setPage(1)
-            }}
-          >
-            <SelectTrigger data-testid="pm-per-page" aria-label={t("pricingManager.filters.perPage", "Rows per page")} className="h-9 w-20 text-base">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PER_PAGE_OPTIONS.map((n) => (
-                <SelectItem key={n} value={String(n)} className="text-base">
-                  {n}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <span className="font-medium">{t("pricingManager.filters.entries", "entries")}</span>
-
           <span className="font-medium">{t("pricingManager.filters.status", "Status")}</span>
           <Select
             value={status || ALL}
@@ -498,7 +467,7 @@ export function PricingManagerPage() {
               : t("pricingManager.empty", "No records in this section have prices to edit.")}
           </div>
         ) : section === "repeat_stages" ? (
-          <RepeatStagesTable rows={rows} scope={scope} canEdit={canEdit} isFetching={sectionQuery.isFetching} draftVersion={draft?.version} />
+          <RepeatStagesTable rows={rows} scope={scope} canEdit={canEdit} isFetching={sectionQuery.isFetching} draftVersion={draft?.version} sort={sort} onSort={onSort} />
         ) : (
           <SectionTable
             section={section}
@@ -524,26 +493,52 @@ export function PricingManagerPage() {
           />
         )}
 
-        {pagination && pagination.last_page > 1 ? (
-          <div className="flex items-center justify-between gap-3 text-base text-gray-700" data-testid="pm-pagination">
-            <span>
-              {t("pricingManager.pagination.range", "Showing {{from}}-{{to}} of {{total}}", {
-                from: pagination.from ?? 0,
-                to: pagination.to ?? 0,
-                total: pagination.total,
-              })}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="secondary" disabled={pagination.current_page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} data-testid="pm-prev-page">
-                {t("pricingManager.pagination.previous", "Previous")}
-              </Button>
-              <span>
-                {t("pricingManager.pagination.page", "Page {{page}} of {{last}}", { page: pagination.current_page, last: pagination.last_page })}
+        {pagination && rows.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 text-base text-gray-700" data-testid="pm-pagination">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="flex items-center gap-2">
+                <span className="font-medium">{t("pricingManager.filters.show", "Show")}</span>
+                <Select
+                  value={String(perPage)}
+                  onValueChange={(v) => {
+                    setPerPage(Number(v))
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger data-testid="pm-per-page" aria-label={t("pricingManager.filters.perPage", "Rows per page")} className="h-9 w-20 text-base">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PER_PAGE_OPTIONS.map((n) => (
+                      <SelectItem key={n} value={String(n)} className="text-base">
+                        {n}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <span className="font-medium">{t("pricingManager.filters.entries", "entries")}</span>
               </span>
-              <Button type="button" variant="secondary" disabled={pagination.current_page >= pagination.last_page} onClick={() => setPage((p) => p + 1)} data-testid="pm-next-page">
-                {t("pricingManager.pagination.next", "Next")}
-              </Button>
+              <span>
+                {t("pricingManager.pagination.range", "Showing {{from}}-{{to}} of {{total}}", {
+                  from: pagination.from ?? 0,
+                  to: pagination.to ?? 0,
+                  total: pagination.total,
+                })}
+              </span>
             </div>
+            {pagination.last_page > 1 ? (
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="secondary" disabled={pagination.current_page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} data-testid="pm-prev-page">
+                  {t("pricingManager.pagination.previous", "Previous")}
+                </Button>
+                <span>
+                  {t("pricingManager.pagination.page", "Page {{page}} of {{last}}", { page: pagination.current_page, last: pagination.last_page })}
+                </span>
+                <Button type="button" variant="secondary" disabled={pagination.current_page >= pagination.last_page} onClick={() => setPage((p) => p + 1)} data-testid="pm-next-page">
+                  {t("pricingManager.pagination.next", "Next")}
+                </Button>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </main>

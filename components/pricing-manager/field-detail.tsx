@@ -107,8 +107,8 @@ export function FieldDetail({
                 data-testid={`pm-detail-tab-${recordId}-${tabSlug(group.tab)}`}
                 onClick={() => onTabChange(group.tab)}
                 className={cn(
-                  "-mb-px inline-flex min-h-[40px] items-center gap-2 border-b-[3px] px-4 text-base font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]",
-                  selected ? "border-[#1162a8] text-[#1162a8]" : "border-transparent text-gray-600 hover:text-[#1162a8]",
+                  "-mb-px inline-flex min-h-[40px] items-center gap-2 border-b-2 px-4 text-base font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]",
+                  selected ? "border-[#1162a8] text-[#1162a8]" : "border-transparent text-gray-600 hover:text-gray-800",
                 )}
               >
                 {tabLabel(group.tab)}
@@ -311,8 +311,8 @@ function AbutmentDetail({ row, scope, canEdit, activeTab, onTabChange, onCommit,
             data-testid={`pm-detail-tab-${row.record.id}-${tabSlug(tab)}`}
             onClick={() => onTabChange(tab)}
             className={cn(
-              "-mb-px inline-flex min-h-[40px] items-center border-b-[3px] px-4 text-base font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]",
-              active === tab ? "border-[#1162a8] text-[#1162a8]" : "border-transparent text-gray-600 hover:text-[#1162a8]",
+              "-mb-px inline-flex min-h-[40px] items-center border-b-2 px-4 text-base font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]",
+              active === tab ? "border-[#1162a8] text-[#1162a8]" : "border-transparent text-gray-600 hover:text-gray-800",
             )}
           >
             {t(`pricingManager.tabs.${tabSlug(tab)}`, tab)}
@@ -442,8 +442,8 @@ function ImplantDetail({ row, scope, canEdit, activeTab, onTabChange, onCommit, 
             data-testid={`pm-detail-tab-${row.record.id}-${tabSlug(x.tab)}`}
             onClick={() => onTabChange(x.tab)}
             className={cn(
-              "-mb-px inline-flex min-h-[40px] items-center border-b-[3px] px-4 text-base font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]",
-              active.tab === x.tab ? "border-[#1162a8] text-[#1162a8]" : "border-transparent text-gray-600 hover:text-[#1162a8]",
+              "-mb-px inline-flex min-h-[40px] items-center border-b-2 px-4 text-base font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]",
+              active.tab === x.tab ? "border-[#1162a8] text-[#1162a8]" : "border-transparent text-gray-600 hover:text-gray-800",
             )}
           >
             {t(`pricingManager.implant.${x.mode}`, x.tab)}

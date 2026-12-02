@@ -11,7 +11,8 @@ import { useToast } from "@/hooks/use-toast"
 import { entryKeyForField } from "@/lib/pricing-manager/fields"
 import { pmLinkHref } from "@/lib/pricing-manager/labels"
 import { buildRepeatEdit, repeatSummary, repeatView, type RepeatChoice, type RepeatError } from "@/lib/pricing-manager/repeat"
-import type { PmField, PmRow, PmScope } from "@/types/pricing-manager"
+import { SortHead } from "@/components/pricing-manager/sort-head"
+import type { PmField, PmRow, PmScope, PmSortKey } from "@/types/pricing-manager"
 import { cn } from "@/lib/utils"
 
 interface RepeatStagesTableProps {
@@ -20,6 +21,8 @@ interface RepeatStagesTableProps {
   canEdit: boolean
   isFetching: boolean
   draftVersion?: number
+  sort: string
+  onSort: (column: PmSortKey) => void
 }
 
 const SLOT_KEY: Record<"first" | "later", string> = {
@@ -182,7 +185,7 @@ function RepeatRuleCell({
  * Repeat Stages (stage-based invoicing only): what the 2nd and the 3rd-and-later occurrence of a stage cost.
  * The rules are stored as draft entries and published like prices. Billing does not use them yet, and the page says so.
  */
-export function RepeatStagesTable({ rows, scope, canEdit, isFetching, draftVersion }: RepeatStagesTableProps) {
+export function RepeatStagesTable({ rows, scope, canEdit, isFetching, draftVersion, sort, onSort }: RepeatStagesTableProps) {
   const { t } = useTranslation()
   const sourceLabel = useSourceLabel()
   const showSource = scope.type !== "lab"
@@ -201,7 +204,7 @@ export function RepeatStagesTable({ rows, scope, canEdit, isFetching, draftVersi
           <table className="w-full min-w-[760px] text-base" data-testid="pm-repeat-table">
             <thead>
               <tr className="border-b border-gray-200 bg-[#F2F2F2] text-left text-gray-700">
-                <th className="px-4 py-3 font-semibold">{t("pricingManager.repeat.stage", "Stage")}</th>
+                <SortHead column="name" label={t("pricingManager.repeat.stage", "Stage")} sort={sort} onSort={onSort} className="px-4" />
                 <th className="px-4 py-3 font-semibold">{t(SLOT_KEY.first, "First repeat (2nd occurrence)")}</th>
                 <th className="px-4 py-3 font-semibold">{t(SLOT_KEY.later, "Later repeats (3rd onward)")}</th>
                 {showSource ? <th className="px-4 py-3 font-semibold">{t("pricingManager.table.source", "Source")}</th> : null}

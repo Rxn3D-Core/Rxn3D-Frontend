@@ -4,13 +4,13 @@ import type React from "react"
 import Link from "next/link"
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronUp, Eye } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { SortHead } from "@/components/pricing-manager/sort-head"
 import { Checkbox } from "@/components/ui/checkbox"
 import { FieldDetail, useSourceLabel } from "@/components/pricing-manager/field-detail"
 import { PriceInput, type PriceInputError } from "@/components/pricing-manager/price-input"
 import { fieldKind, groupFieldsByTab, rowDraftCount, rowHasDetail, singleEditableField } from "@/lib/pricing-manager/fields"
-import { formatMoney } from "@/lib/pricing-manager/money"
 import { pmLinkHref } from "@/lib/pricing-manager/labels"
-import type { PmField, PmRow, PmScope, PmSectionId } from "@/types/pricing-manager"
+import type { PmField, PmRow, PmScope, PmSectionId, PmSortKey } from "@/types/pricing-manager"
 import { cn } from "@/lib/utils"
 
 interface SectionTableProps {
@@ -28,7 +28,7 @@ interface SectionTableProps {
   detailTabs: Record<number, string>
   onDetailTab: (recordId: number, tab: string) => void
   sort: string
-  onSort: (column: "name") => void
+  onSort: (column: PmSortKey) => void
   onCommit: (field: PmField, raw: string) => PriceInputError | null
   onClearOverride: (field: PmField) => void
   onUndoDraft: (field: PmField) => void
@@ -53,12 +53,6 @@ const RECORD_LABEL: Record<PmSectionId, string> = {
   abutments: "Abutment type",
   implants: "Implant system",
   advanced_fields: "Advanced field",
-}
-
-function ariaSort(sort: string, column: string): "ascending" | "descending" | "none" {
-  if (sort === column) return "ascending"
-  if (sort === `-${column}`) return "descending"
-  return "none"
 }
 
 /** Master/detail table: one row per record; complex records expand into their nested price table. */
@@ -96,23 +90,7 @@ export function SectionTable({
   const columns = 5 + (showCategory ? 1 : 0) + (showBase ? 1 : 0) + (showStageType ? 1 : 0) + (showSource ? 1 : 0) + (canEdit ? 1 : 0)
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.record.id))
 
-  const sortHead = (column: "name", label: string) => {
-    const state = ariaSort(sort, column)
-    const Icon = state === "ascending" ? ArrowUp : state === "descending" ? ArrowDown : ArrowUpDown
-    return (
-      <th aria-sort={state} className="px-3 py-3 text-left font-semibold">
-        <button
-          type="button"
-          data-testid={`pm-sort-${column}`}
-          onClick={() => onSort(column)}
-          className="-mx-1 inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-1 text-base hover:text-[#1162a8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]"
-        >
-          {label}
-          <Icon className={cn("h-4 w-4", state === "none" ? "text-gray-300" : "text-[#1162A8]")} aria-hidden="true" />
-        </button>
-      </th>
-    )
-  }
+  const head = (column: PmSortKey, label: string) => <SortHead column={column} label={label} sort={sort} onSort={onSort} />
 
   return (
     <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm" aria-busy={isFetching}>
@@ -131,17 +109,20 @@ export function SectionTable({
                   />
                 </th>
               ) : null}
-              {sortHead("name", t(`pricingManager.table.record.${section}`, RECORD_LABEL[section]))}
+              {head("name", t(`pricingManager.table.record.${section}`, RECORD_LABEL[section]))}
               <th className="w-8 px-1 py-3">
                 <span className="sr-only">{t("pricingManager.table.openInPmShort", "Open in Product Management")}</span>
               </th>
-              {showCategory ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.category", "Category / System")}</th> : null}
-              <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.code", "Code")}</th>
-              {showStageType ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.stageType", "Stage type")}</th> : null}
-              {showBase ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.basePrice", "Base price")}</th> : null}
-              <th className="px-3 py-3 text-left font-semibold">
-                {showBase ? t("pricingManager.table.linkedPrices", "Linked prices") : t("pricingManager.table.effectivePrice", "Effective price")}
-              </th>
+              {showCategory ? head("category", t("pricingManager.table.category", "Category / System")) : null}
+              {section === "advanced_fields" ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.code", "Code")}</th> : head("code", t("pricingManager.table.code", "Code"))}
+              {showStageType ? head("stage_type", t("pricingManager.table.stageType", "Stage type")) : null}
+              {showBase ? head("price", t("pricingManager.table.basePrice", "Base price")) : null}
+              {/* Where the record has its own price column (Base price) this one lists linked prices, which have no single number to sort by. */}
+              {showBase ? (
+                <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.linkedPrices", "Linked prices")}</th>
+              ) : (
+                head("price", t("pricingManager.table.effectivePrice", "Effective price"))
+              )}
               {showSource ? <th className="px-3 py-3 text-left font-semibold">{t("pricingManager.table.source", "Source")}</th> : null}
               <th className="w-20 px-3 py-3 text-right">
                 <span className="sr-only">{t("pricingManager.table.actions", "Details and Product Management link")}</span>
@@ -254,9 +235,6 @@ export function SectionTable({
                         />
                       ) : detail ? (
                         <div className="flex flex-col gap-1">
-                          <span className="text-base text-gray-900" data-testid={`pm-summary-${id}`}>
-                            {summaryText(applicable, t)}
-                          </span>
                           <button
                             type="button"
                             data-testid={`pm-show-detail-${id}`}
@@ -352,20 +330,4 @@ function summarizeSource(fields: PmField[], label: (s: PmField["source"]) => str
   }
   if (labels.size === 0) return ""
   return labels.size === 1 ? [...labels][0] : mixed
-}
-
-/** "3 prices · from $20.00" style summary for a collapsed complex record. Blank prices are not counted as $0. */
-function summaryText(fields: PmField[], t: (key: string, fallback: string, opts?: Record<string, unknown>) => string): string {
-  const priced = fields.filter((f) => fieldKind(f) === "price")
-  const values = priced
-    .map((f) => (f.draft?.op === "set" ? f.draft.value : f.draft?.op === "clear" ? null : f.value))
-    .filter((v): v is string => v !== null && v !== undefined)
-  if (values.length === 0) {
-    return t("pricingManager.table.summaryNone", "{{count}} prices, none set", { count: priced.length })
-  }
-  const min = Math.min(...values.map(Number))
-  return t("pricingManager.table.summaryFrom", "{{count}} prices · from {{min}}", {
-    count: priced.length,
-    min: formatMoney(min.toFixed(2)),
-  })
 }

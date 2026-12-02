@@ -140,6 +140,9 @@ export interface PmSectionResponse extends PmEnvelope<PmRow[]> {
   meta?: PmSectionMeta
 }
 
+/** Columns a section can be sorted by; a leading `-` in the query means descending. */
+export type PmSortKey = "name" | "code" | "category" | "stage_type" | "price"
+
 export interface PmSectionQuery {
   scope: PmScope
   search?: string
