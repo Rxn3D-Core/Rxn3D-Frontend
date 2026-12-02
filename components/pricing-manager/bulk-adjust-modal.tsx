@@ -10,6 +10,7 @@ import { useTabLabel } from "@/components/pricing-manager/field-detail"
 import { useBulkAdjust } from "@/hooks/use-pricing-manager"
 import { useToast } from "@/hooks/use-toast"
 import { fieldKind, groupFieldsByTab } from "@/lib/pricing-manager/fields"
+import { tabSlug } from "@/lib/pricing-manager/labels"
 import { formatMoney, parseMoneyInput } from "@/lib/pricing-manager/money"
 import type { PmBulkAdjustResult, PmBulkAdjustType, PmRow, PmScope } from "@/types/pricing-manager"
 
@@ -141,7 +142,7 @@ export function BulkAdjustModal({ open, onOpenChange, scope, rows, hiddenTabs, o
                     setResult(null)
                     setChosen((prev) => (v === true ? [...prev, tab] : prev.filter((x) => x !== tab)))
                   }}
-                  data-testid={`pm-bulk-component-${tab}`}
+                  data-testid={`pm-bulk-component-${tabSlug(tab)}`}
                   className="h-5 w-5"
                 />
                 {tabLabel(tab)}

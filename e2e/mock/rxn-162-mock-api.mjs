@@ -125,10 +125,14 @@ function buildField(def, scopeType, scopeId) {
   }
 }
 
+const ENTITY = { products: "product", addons: "addon", stages: "stage", repeat_stages: "stage", materials: "material", abutments: "abutment", implants: "implant", advanced_fields: "advance_field" }
+
+// Shapes follow the built API (E addendum 3): category is not resolved, pm_link is an entity reference,
+// the required-add-on flag is NOT a section field (it has its own endpoint, E-17).
 function rowFor(section, rec, scopeType, scopeId) {
   return {
-    record: { id: rec.id, name: rec.name, code: rec.code || null, category: rec.category || null, subcategory: rec.subcategory || null, status: "Active", pm_link: rec.pm ?? null },
-    fields: rec.fields.map((f) => buildField(f, scopeType, scopeId)),
+    record: { id: rec.id, name: rec.name, code: rec.code || null, category: null, subcategory_id: null, status: "Active", pm_link: { entity: ENTITY[section] ?? "product", id: rec.id } },
+    fields: rec.fields.filter((f) => f.kind !== "required").map((f) => buildField(f, scopeType, scopeId)),
   }
 }
 
@@ -140,13 +144,11 @@ function sectionResponse(section, q) {
   let rows = list.map((rec) => rowFor(section, rec, scopeType, scopeId))
   const search = (q.get("search") || "").toLowerCase()
   if (search) rows = rows.filter((r) => `${r.record.name} ${r.record.code ?? ""}`.toLowerCase().includes(search))
-  const category = q.get("category")
-  if (category) rows = rows.filter((r) => r.record.category === category)
-  const sort = q.get("sort") || "name"
-  const desc = sort.startsWith("-")
-  const col = sort.replace(/^-/, "")
-  rows.sort((a, b) => String(a.record[col] ?? "").localeCompare(String(b.record[col] ?? ""), undefined, { numeric: true }) * (desc ? -1 : 1))
-  const per = Math.max(1, Number(q.get("per_page") || 25))
+  const wantedStatus = q.get("status")
+  if (wantedStatus) rows = rows.filter((r) => r.record.status === wantedStatus)
+  const desc = q.get("sort") === "desc"
+  rows.sort((a, b) => a.record.name.localeCompare(b.record.name, undefined, { numeric: true }) * (desc ? -1 : 1))
+  const per = Math.min(100, Math.max(1, Number(q.get("per_page") || 25)))
   const total = rows.length
   const last = Math.max(1, Math.ceil(total / per))
   const page = Math.min(Math.max(1, Number(q.get("page") || 1)), last)
@@ -156,7 +158,6 @@ function sectionResponse(section, q) {
     message: "ok",
     data: slice,
     pagination: { total, per_page: per, current_page: page, last_page: last, from: total ? (page - 1) * per + 1 : null, to: total ? Math.min(page * per, total) : null },
-    meta: { categories: [...new Set(list.map((r) => r.category).filter(Boolean))].sort() },
   }
 }
 
@@ -262,20 +263,22 @@ function joinPreview(groupId, officeId) {
   for (const [key, gv] of Object.entries(g?.template ?? {})) {
     const d = defByKey(key)
     if (has(own, key) && own[key] !== null) {
-      replace.push({ field_key: key, label: d?.label ?? key, record_name: d?.record?.name ?? null, office_value: money(own[key]), group_value: money(gv) })
+      replace.push({ field_key: key, label: d?.label ?? key, office_value: Number(own[key]), office_mode: null, group_value: Number(gv), group_mode: null })
     } else fill += 1
   }
   const keep = Object.keys(own).filter((k) => own[k] !== null && !has(g?.template ?? {}, k)).length
-  return { replace, fill_count: fill, keep_count: keep }
+  return { replace, fill_count: fill, keep_count: keep, refresh_count: 0 }
 }
 
-function leavePreview(groupId) {
+function leavePreview(groupId, officeId) {
   const g = findGroup(groupId)
+  const own = state.officeOverrides[officeId] ?? {}
   return {
     delete: Object.entries(g?.template ?? {}).map(([key, gv]) => {
       const d = defByKey(key)
-      return { field_key: key, label: d?.label ?? key, record_name: d?.record?.name ?? null, group_value: money(gv), fallback_value: money(state.lab[key]) }
+      return { field_key: key, label: d?.label ?? key, office_value: Number(gv), office_mode: null, fallback_value: state.lab[key] === null || state.lab[key] === undefined ? null : Number(state.lab[key]) }
     }),
+    keep_count: Object.keys(own).filter((k) => !has(g?.template ?? {}, k)).length,
   }
 }
 
@@ -380,7 +383,17 @@ function routeMore({ res, url, sub, body, m }) {
   }
   const prev = /^\/groups\/(\d+)\/(join|leave)-preview$/.exec(sub)
   if (prev && m === "POST") {
-    ok(res, prev[2] === "join" ? joinPreview(Number(prev[1]), Number(body.office_id)) : leavePreview(Number(prev[1])))
+    if (prev[2] === "join") {
+      // As the built API: an office that is still in a group cannot be previewed for a join.
+      if (findOffice(body.office_id)?.group_id) { send(res, 422, { success: false, message: "The office is already in a group.", error: "office_already_in_group" }); return true }
+      ok(res, joinPreview(Number(prev[1]), Number(body.office_id)))
+    } else ok(res, leavePreview(Number(prev[1]), Number(body.office_id)))
+    return true
+  }
+  const req17 = /^\/offices\/(\d+)\/required-addons$/.exec(sub)
+  if (req17 && m === "GET") {
+    const flags = state.required[req17[1]] ?? {}
+    ok(res, Object.entries(flags).filter(([, v]) => v).map(([k]) => { const [, pid, aid] = k.split(":"); return { product_id: Number(pid), addon_id: Number(aid), is_required: true } }))
     return true
   }
   if (m === "GET" && sub === "/draft/review") { ok(res, reviewData()); return true }

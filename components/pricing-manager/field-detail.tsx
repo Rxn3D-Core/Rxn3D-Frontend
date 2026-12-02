@@ -4,13 +4,13 @@ import type React from "react"
 import { useTranslation } from "react-i18next"
 import { PriceInput, type PriceInputError } from "@/components/pricing-manager/price-input"
 import { groupFieldsByTab } from "@/lib/pricing-manager/fields"
-import { humanizeId } from "@/lib/pricing-manager/labels"
+import { chargeUnitLabel, tabFallbackLabel, tabSlug } from "@/lib/pricing-manager/labels"
 import type { PmField, PmFieldSource, PmRow, PmScope } from "@/types/pricing-manager"
 import { cn } from "@/lib/utils"
 
 export function useTabLabel() {
   const { t } = useTranslation()
-  return (tab: string) => t(`pricingManager.tabs.${tab}`, humanizeId(tab))
+  return (tab: string) => t(`pricingManager.tabs.${tabSlug(tab)}`, tabFallbackLabel(tab))
 }
 
 /** "Lab Default", "Group: Preferred Partners" or "Office override". Empty at Lab Default (no Source column there). */
@@ -77,7 +77,7 @@ export function FieldDetail({
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                data-testid={`pm-detail-tab-${recordId}-${group.tab}`}
+                data-testid={`pm-detail-tab-${recordId}-${tabSlug(group.tab)}`}
                 onClick={() => onTabChange(group.tab)}
                 className={cn(
                   "inline-flex min-h-[44px] items-center gap-2 rounded-lg border-[1.5px] px-4 text-base font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1162A8]",
@@ -111,7 +111,7 @@ export function FieldDetail({
               >
                 <td className="px-4 py-3">
                   <div className="font-medium text-gray-900">{field.label}</div>
-                  {field.charge_unit ? <div className="text-base text-gray-600">{field.charge_unit}</div> : null}
+                  {field.charge_unit ? <div className="text-base text-gray-600">{chargeUnitLabel(field.charge_unit)}</div> : null}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-col gap-2">

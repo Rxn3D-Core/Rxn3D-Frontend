@@ -10,6 +10,7 @@ import type {
   PmRow,
   PmScope,
 } from "@/types/pricing-manager"
+import { tabSlug } from "./labels"
 import { parseMoneyInput, sameMoney, type MoneyState, moneyState } from "./money"
 
 /** `scope_id` sent to the API: 0 stands for the lab itself (design doc A2.8). */
@@ -115,7 +116,7 @@ export function groupFieldsByTab(fields: PmField[], hiddenTabs: readonly string[
   for (const field of fields) {
     if (fieldKind(field) === "required") continue
     const tab = field.tab ?? DEFAULT_TAB
-    if (hiddenTabs.includes(tab)) continue
+    if (hiddenTabs.includes(tabSlug(tab))) continue
     let group = groups.find((g) => g.tab === tab)
     if (!group) {
       group = { tab, fields: [] }
@@ -126,7 +127,7 @@ export function groupFieldsByTab(fields: PmField[], hiddenTabs: readonly string[
   return groups
 }
 
-/** Tabs that exist only for stage-based invoicing; hidden in the product invoice view (display only). */
+/** Tabs (by slug) that exist only for stage-based invoicing; hidden in the product invoice view (display only). */
 export const STAGE_ONLY_TABS = ["stages"] as const
 
 /** The one price field a row edits directly in its Effective price cell, or null when it has detail. */

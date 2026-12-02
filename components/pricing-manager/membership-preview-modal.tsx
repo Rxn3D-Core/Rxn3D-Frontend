@@ -8,6 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { PmModal } from "@/components/pricing-manager/pm-modal"
 import { useJoinPreview, useLeavePreview } from "@/hooks/use-pricing-manager"
 import { formatMoney } from "@/lib/pricing-manager/money"
+import { PricingManagerApiError } from "@/services/pricing-manager-service"
+import type { PmMoney, PmRepeatMode } from "@/types/pricing-manager"
 import type { PmJoinPreview, PmLeavePreview } from "@/types/pricing-manager"
 
 export type MembershipAction =
@@ -25,6 +27,16 @@ interface MembershipPreviewModalProps {
 const label = (field: { label: string; record_name?: string | null }) =>
   field.record_name ? `${field.record_name} · ${field.label}` : field.label
 
+type T = (key: string, fallback: string, options?: Record<string, unknown>) => string
+
+/** A price or, for a repeat-stage rule, "50% of stage price". Blank is "Not set", never $0.00. */
+function amountText(t: T, value: PmMoney, mode?: PmRepeatMode | null): string {
+  if (mode === "none") return t("pricingManager.repeat.noCharge", "No charge")
+  if (mode === "full") return t("pricingManager.repeat.full", "Full stage price")
+  if (mode === "percent") return value === null ? t("pricingManager.repeat.setPercent", "Set percentage") : t("pricingManager.repeat.percentOf", "{{value}}% of stage price", { value: Number(value) })
+  return formatMoney(value) || t("pricingManager.price.notSet", "Not set")
+}
+
 /**
  * Join/Leave preview (design doc C5). Join: lists the office prices a group price would replace, how many
  * rows would be filled and how many are kept; "keep my office prices" is the default. Leave: lists the
@@ -38,6 +50,8 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
   const [joinData, setJoinData] = useState<PmJoinPreview | null>(null)
   const [leaveData, setLeaveData] = useState<PmLeavePreview | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The built API refuses a join preview for an office that is still in another group; the move can still be staged.
+  const [previewSkipped, setPreviewSkipped] = useState(false)
   const [keepOwn, setKeepOwn] = useState(true)
   const [replaceKeys, setReplaceKeys] = useState<string[]>([])
 
@@ -46,10 +60,17 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
     setJoinData(null)
     setLeaveData(null)
     setError(null)
+    setPreviewSkipped(false)
     setKeepOwn(true)
     setReplaceKeys([])
     if (!action) return
-    const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("pricingManager.membership.previewFailed", "Could not load the preview."))
+    const fail = (e: unknown) => {
+      if (e instanceof PricingManagerApiError && e.code === "office_already_in_group" && action.mode === "join" && action.fromGroupId) {
+        setPreviewSkipped(true)
+        return
+      }
+      setError(e instanceof Error ? e.message : t("pricingManager.membership.previewFailed", "Could not load the preview."))
+    }
     if (action.mode === "join") {
       join.mutate(
         { groupId: action.groupId, officeId: action.officeId },
@@ -69,7 +90,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
 
   if (!action) return null
   const loading = action.mode === "join" ? join.isPending : leave.isPending
-  const ready = action.mode === "join" ? !!joinData : !!leaveData
+  const ready = action.mode === "join" ? !!joinData || previewSkipped : !!leaveData
 
   const confirm = () => onConfirm(action, action.mode === "join" && !keepOwn ? replaceKeys : [])
 
@@ -108,6 +129,15 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
           </p>
         ) : null}
 
+        {previewSkipped ? (
+          <p className="rounded-lg bg-[#FFF8EC] px-4 py-3 text-base text-[#6B4200]" data-testid="pm-join-preview-skipped">
+            {t(
+              "pricingManager.membership.previewSkipped",
+              "A preview is not available while the office is still in its current group. The move keeps the office's own prices; group prices fill the blanks when you publish.",
+            )}
+          </p>
+        ) : null}
+
         {loading ? (
           <div className="flex items-center gap-2 text-base text-gray-700" data-testid={`pm-${action.mode}-loading`}>
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -128,6 +158,9 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
                 "{{replaceCount}} office prices would be replaced by group prices, {{fillCount}} blank prices would be filled from the group, {{keepCount}} are kept.",
                 { replaceCount: joinData.replace.length, fillCount: joinData.fill_count, keepCount: joinData.keep_count },
               )}
+              {joinData.refresh_count
+                ? ` ${t("pricingManager.membership.refreshCount", "{{count}} group prices would be refreshed.", { count: joinData.refresh_count })}`
+                : ""}
             </p>
             {joinData.replace.length > 0 ? (
               <fieldset className="flex flex-col gap-2">
@@ -181,8 +214,8 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
                             </td>
                           ) : null}
                           <td className="px-4 py-2">{label(row)}</td>
-                          <td className="px-4 py-2 tabular-nums">{formatMoney(row.office_value) || t("pricingManager.price.notSet", "Not set")}</td>
-                          <td className="px-4 py-2 font-medium tabular-nums">{formatMoney(row.group_value) || t("pricingManager.price.notSet", "Not set")}</td>
+                          <td className="px-4 py-2 tabular-nums">{amountText(t, row.office_value, row.office_mode)}</td>
+                          <td className="px-4 py-2 font-medium tabular-nums">{amountText(t, row.group_value, row.group_mode)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -206,7 +239,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
                   <thead>
                     <tr className="border-b border-[#E0E0E0] bg-gray-50 text-left">
                       <th className="px-4 py-2 font-semibold">{t("pricingManager.bulk.field", "Field")}</th>
-                      <th className="px-4 py-2 font-semibold">{t("pricingManager.membership.groupPrice", "Group price")}</th>
+                      <th className="px-4 py-2 font-semibold">{t("pricingManager.membership.fromGroup", "Price from the group")}</th>
                       <th className="px-4 py-2 font-semibold">{t("pricingManager.membership.fallback", "Lab Default after leaving")}</th>
                     </tr>
                   </thead>
@@ -214,8 +247,8 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
                     {leaveData.delete.map((row) => (
                       <tr key={row.field_key} data-testid={`pm-leave-row-${row.field_key}`} className="border-b border-[#EEEEEE] last:border-0">
                         <td className="px-4 py-2">{label(row)}</td>
-                        <td className="px-4 py-2 tabular-nums">{formatMoney(row.group_value) || t("pricingManager.price.notSet", "Not set")}</td>
-                        <td className="px-4 py-2 font-medium tabular-nums">{formatMoney(row.fallback_value) || t("pricingManager.price.notSet", "Not set")}</td>
+                        <td className="px-4 py-2 tabular-nums">{amountText(t, row.office_value, row.office_mode)}</td>
+                        <td className="px-4 py-2 font-medium tabular-nums">{amountText(t, row.fallback_value)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -224,6 +257,7 @@ export function MembershipPreviewModal({ action, onClose, onConfirm, saving }: M
             ) : null}
             <p className="text-base text-gray-600">
               {t("pricingManager.membership.leaveKeep", "Prices set for this office alone are kept.")}
+              {leaveData.keep_count ? ` (${leaveData.keep_count})` : ""}
             </p>
           </>
         ) : null}

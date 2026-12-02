@@ -7,6 +7,8 @@ import {
   getSection,
   isDraftConflict,
   isPricingManagerDisabled,
+  normalizeJoinPreview,
+  normalizeLeavePreview,
   PricingManagerApiError,
   removeDraftEntries,
   saveDraftEntries,
@@ -35,7 +37,7 @@ test("section query carries scope, filters, sort and paging", () => {
   assert.equal(qs.get("scope_id"), "12")
   assert.equal(qs.get("search"), "crown")
   assert.equal(qs.get("category"), "Fixed")
-  assert.equal(qs.get("sort"), "-name")
+  assert.equal(qs.get("sort"), "desc") // the built API sorts by name: asc or desc
   assert.equal(qs.get("page"), "2")
   assert.equal(qs.get("per_page"), "50")
   const lab = new URLSearchParams(buildSectionQueryString({ scope: { type: "lab", id: null } }))
@@ -86,4 +88,24 @@ test("404 pricing_manager_disabled and 409 draft_conflict become typed errors", 
   })
   stubFetch(409, { success: false, message: "changed", error: "draft_conflict" })
   await assert.rejects(saveDraftEntries([], 1), (e) => isDraftConflict(e))
+})
+
+test("sort maps to asc/desc on name and other columns are dropped", () => {
+  assert.equal(new URLSearchParams(buildSectionQueryString({ scope: { type: "lab", id: null }, sort: "name" })).get("sort"), "asc")
+  assert.equal(new URLSearchParams(buildSectionQueryString({ scope: { type: "lab", id: null }, sort: "category" })).has("sort"), false)
+})
+
+test("preview amounts sent as numbers become two-decimal strings, blank stays null", () => {
+  const join = normalizeJoinPreview({
+    replace: [{ field_key: "x", label: "X", office_value: 99, office_mode: null, group_value: 20.5, group_mode: null }],
+    fill_count: 4,
+    keep_count: 1,
+    refresh_count: 0,
+  })
+  assert.equal(join.replace[0].office_value, "99.00")
+  assert.equal(join.replace[0].group_value, "20.50")
+  const leave = normalizeLeavePreview({ delete: [{ field_key: "x", label: "X", office_value: 0, fallback_value: null }], keep_count: 2 })
+  assert.equal(leave.delete[0].office_value, "0.00")
+  assert.equal(leave.delete[0].fallback_value, null)
+  assert.equal(leave.keep_count, 2)
 })
