@@ -12,6 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SlipListingCalendarIcon } from "@/components/slip-listing/SlipListingCalendarIcon"
 import { X } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { fetchLabStageNames } from "./lab-stage-options"
 import { useSlipContext } from "./SlipContext"
 import { useSlipCreation } from "@/contexts/slip-creation-context"
 import SlipAttachmentBrowserDialog from "@/components/slip-attachment-browser-dialog"
@@ -378,7 +380,12 @@ export default function LabSlipV3Page() {
   const seenOfficesRef = useRef<Set<string>>(new Set())
   const seenDoctorsRef = useRef<Set<string>>(new Set())
   const seenProductNamesRef = useRef<Set<string>>(new Set())
-  const seenStagesRef = useRef<Set<string>>(new Set())
+  const { data: allStages = [], isLoading: stagesLoading, isError: stagesFailed } = useQuery({
+    queryKey: ["lab-listing-stage-options", listingCustomerId],
+    enabled: showAdvancedFilter && Boolean(listingCustomerId),
+    queryFn: () => fetchLabStageNames(listingCustomerId!),
+    staleTime: 60_000,
+  })
 
   useMemo(() => {
     slips.forEach((s) => {
@@ -390,16 +397,11 @@ export default function LabSlipV3Page() {
         if (/^(upper|lower)$/i.test(normalized)) return
         seenProductNamesRef.current.add(normalized)
       })
-      ;(s.stageNames || []).forEach((name) => {
-        const normalized = name.trim()
-        if (normalized) seenStagesRef.current.add(normalized)
-      })
     })
   }, [slips])
 
   const allDoctors = useMemo(() => Array.from(seenDoctorsRef.current), [slips])
   const allProductNames = useMemo(() => Array.from(seenProductNamesRef.current).sort((a, b) => a.localeCompare(b)), [slips])
-  const allStages = useMemo(() => Array.from(seenStagesRef.current).sort((a, b) => a.localeCompare(b)), [slips])
 
   const officeFilterOptions = useMemo(() => {
     const seen = new Set<string>()
@@ -951,6 +953,8 @@ export default function LabSlipV3Page() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="All">All Stages</SelectItem>
+            {stagesLoading && <p role="status" className="px-2 py-1 text-sm">Loading stages…</p>}
+            {stagesFailed && <p role="alert" className="px-2 py-1 text-sm">Couldn’t load lab stages.</p>}
             {allStages.map((stage) => (
               <SelectItem key={stage} value={stage}>{stage}</SelectItem>
             ))}
