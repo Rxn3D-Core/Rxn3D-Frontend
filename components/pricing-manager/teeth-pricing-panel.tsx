@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Plus, Undo2, X } from "lucide-react"
+import { PlusCircle, Trash2, Undo2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { PriceInput, type PriceInputError } from "@/components/pricing-manager/price-input"
@@ -10,17 +10,14 @@ import {
   buildMethodChange,
   buildRangeEntries,
   checkRanges,
-  MAX_TIERS,
   methodKey,
   needsRangeEditor,
-  rangeOptions,
   rangeRowsFromDraft,
   readonlyReasonText,
   shownStrategy,
   strategyLabel,
   TEETH_STRATEGIES,
   type RangeDraftRow,
-  type RangeRowError,
 } from "@/lib/pricing-manager/teeth-method"
 import type { PmField, PmFieldSource, PmRow, PmScope, PmTeethStrategy } from "@/types/pricing-manager"
 import { cn } from "@/lib/utils"
@@ -159,7 +156,7 @@ export function TeethPricingPanel({ row, scope, canEdit, fields, sourceLabel, on
               key={id}
               className={cn(
                 "inline-flex min-h-[36px] items-center gap-2 text-base",
-                strategy === id ? "font-medium text-gray-900" : "text-gray-500",
+                strategy === id ? "font-medium text-gray-900" : editable ? "text-gray-700 hover:text-gray-900" : "text-gray-500",
                 editable ? "cursor-pointer" : "cursor-not-allowed",
               )}
             >
@@ -257,132 +254,106 @@ interface RangeEditorProps {
   onCancel?: () => void
 }
 
-/** Price ranges for a switch to custom prices when the product has none: created when the draft is published. */
+/** Same limit as the product form: counts 1 to 16. */
+const MAX_TEETH = 16
+
+/**
+ * Price per tooth count when a switch to custom prices has no ranges yet: the same "1 tooth, 2 teeth, ..." grid as the
+ * product form. Each count is saved as its own range (from = to) for all stages and grades; created when you publish.
+ */
 function RangeEditor({ row, saving, onSave, onCancel }: RangeEditorProps) {
   const { t } = useTranslation()
   const id = row.record.id
-  const { stages, grades } = rangeOptions(row)
-  const [rows, setRows] = useState<RangeDraftRow[]>(() => {
-    const fromDraft = rangeRowsFromDraft(row)
-    return fromDraft.length ? fromDraft : [{ stage_id: 0, grade_id: 0, min: "1", max: "", price: "" }]
+  const [prices, setPrices] = useState<string[]>(() => {
+    const fromDraft = rangeRowsFromDraft(row).filter((r) => r.stage_id === 0 && r.grade_id === 0 && r.min === r.max)
+    if (!fromDraft.length) return [""]
+    const size = Math.min(MAX_TEETH, Math.max(...fromDraft.map((r) => Number(r.min))))
+    return Array.from({ length: size }, (_, i) => fromDraft.find((r) => Number(r.min) === i + 1)?.price ?? "")
   })
   const [checked, setChecked] = useState(false)
+  const rows: RangeDraftRow[] = prices.map((price, i) => ({ stage_id: 0, grade_id: 0, min: String(i + 1), max: String(i + 1), price }))
   const check = checkRanges(rows)
 
-  const update = (i: number, patch: Partial<RangeDraftRow>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)))
-  const add = () =>
-    setRows((prev) => {
-      const last = prev[prev.length - 1]
-      const next = last && /^\d+$/.test(last.max) ? String(Number(last.max) + 1) : ""
-      return [...prev, { stage_id: last?.stage_id ?? 0, grade_id: last?.grade_id ?? 0, min: next, max: "", price: "" }]
-    })
+  const setPrice = (i: number, value: string) => setPrices((prev) => prev.map((p, j) => (j === i ? value : p)))
   const save = () => {
     setChecked(true)
     if (check.ok) onSave(rows)
   }
-
-  const rowError: Record<RangeRowError, string> = {
-    min: t("pricingManager.teeth.range.errorMin", "From must be a whole number of 1 or more."),
-    max: t("pricingManager.teeth.range.errorMax", "To must be empty (no upper limit) or a whole number not below From."),
-    price: t("pricingManager.teeth.range.errorPrice", "Enter a price such as 120.00, or leave it empty for now."),
-    overlap: t("pricingManager.teeth.range.errorOverlap", "This range overlaps another range of the same stage and grade."),
-  }
-  const input = "h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-base focus:border-[#1162A8] focus:outline-none focus:ring-2 focus:ring-[#1162A8]/20"
-  const select = "h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-base"
+  const label = (i: number) => (i === 0 ? t("pricingManager.teeth.range.oneTooth", "1 tooth") : t("pricingManager.teeth.range.nTeeth", "{{n}} teeth", { n: i + 1 }))
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-gray-200 bg-white p-4" data-testid={`pm-teeth-range-editor-${id}`}>
-      <div>
-        <h4 className="text-base font-semibold text-gray-900">{t("pricingManager.teeth.range.title", "Price ranges")}</h4>
-        <p className="text-base text-gray-600">
-          {t(
-            "pricingManager.teeth.range.body",
-            "This product has no price ranges yet. Add the tooth counts it is charged by; the ranges are created when you publish. Leave To empty for no upper limit.",
-          )}
-        </p>
-      </div>
-      <div className="flex flex-col gap-3">
-        {rows.map((r, i) => {
+    <div
+      className="flex flex-col gap-3 rounded-2xl p-4"
+      style={{ background: "linear-gradient(#F7F7F7, #F7F7F7) padding-box, linear-gradient(to right, #3b82f6, #a855f7) border-box", border: "1.5px solid transparent" }}
+      data-testid={`pm-teeth-range-editor-${id}`}
+    >
+      <p className="text-base text-gray-600">
+        {t("pricingManager.teeth.range.body", "This product has no price per tooth count yet. Set a price for each count; they are created when you publish.")}
+      </p>
+      <div className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-8">
+        {prices.map((price, i) => {
           const err = checked ? check.rows[i] : null
+          const isLast = i === prices.length - 1
           return (
-            <div key={i} className="flex flex-col gap-1" data-testid={`pm-teeth-range-${i}`}>
-              <div className="flex flex-wrap items-end gap-2">
-                {stages.length ? (
-                  <label className="flex min-w-[160px] flex-1 flex-col gap-1 text-base text-gray-700">
-                    {t("pricingManager.teeth.range.stage", "Stage")}
-                    <select className={select} value={r.stage_id} onChange={(e) => update(i, { stage_id: Number(e.target.value) })} data-testid={`pm-teeth-range-${i}-stage`}>
-                      <option value={0}>{t("pricingManager.teeth.range.anyStage", "All stages")}</option>
-                      {stages.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                {grades.length ? (
-                  <label className="flex min-w-[160px] flex-1 flex-col gap-1 text-base text-gray-700">
-                    {t("pricingManager.teeth.range.grade", "Grade")}
-                    <select className={select} value={r.grade_id} onChange={(e) => update(i, { grade_id: Number(e.target.value) })} data-testid={`pm-teeth-range-${i}-grade`}>
-                      <option value={0}>{t("pricingManager.teeth.range.anyGrade", "All grades")}</option>
-                      {grades.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                <label className="flex min-w-[110px] flex-1 flex-col gap-1 text-base text-gray-700">
-                  {t("pricingManager.teeth.range.from", "From (teeth)")}
-                  <input className={input} inputMode="numeric" value={r.min} onChange={(e) => update(i, { min: e.target.value })} data-testid={`pm-teeth-range-${i}-min`} aria-invalid={err === "min" || err === "overlap"} />
-                </label>
-                <label className="flex min-w-[110px] flex-1 flex-col gap-1 text-base text-gray-700">
-                  {t("pricingManager.teeth.range.to", "To (teeth)")}
+            <div key={i} className="flex min-w-0 flex-col gap-1" data-testid={`pm-teeth-range-${i}`}>
+              <span className="px-0.5 text-center text-sm leading-tight text-gray-500">{label(i)}</span>
+              <div className="flex items-stretch gap-1">
+                <div className="relative min-w-0 flex-1">
+                  <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm font-medium text-gray-500">$</span>
                   <input
-                    className={input}
-                    inputMode="numeric"
-                    value={r.max}
-                    placeholder={t("pricingManager.teeth.range.open", "No limit")}
-                    onChange={(e) => update(i, { max: e.target.value })}
-                    data-testid={`pm-teeth-range-${i}-max`}
-                    aria-invalid={err === "max" || err === "overlap"}
+                    type="text"
+                    inputMode="decimal"
+                    value={price}
+                    onChange={(e) => setPrice(i, e.target.value)}
+                    aria-label={label(i)}
+                    aria-invalid={err === "price"}
+                    data-testid={`pm-teeth-range-${i}-price`}
+                    className={cn(
+                      "h-10 w-full min-w-0 rounded-lg border bg-white pl-6 pr-1.5 text-base focus:outline-none focus:ring-2",
+                      err ? "border-[#CF0202] focus:ring-red-400" : price.trim() !== "" ? "border-[#119933] focus:ring-green-400" : "border-gray-300 focus:ring-blue-400",
+                    )}
                   />
-                </label>
-                <label className="flex min-w-[110px] flex-1 flex-col gap-1 text-base text-gray-700">
-                  {t("pricingManager.teeth.range.price", "Price")}
-                  <input className={input} inputMode="decimal" value={r.price} onChange={(e) => update(i, { price: e.target.value })} data-testid={`pm-teeth-range-${i}-price`} aria-invalid={err === "price"} />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
-                  disabled={rows.length <= 1}
-                  aria-label={t("pricingManager.teeth.range.remove", "Remove range {{n}}", { n: i + 1 })}
-                  data-testid={`pm-teeth-range-${i}-remove`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:opacity-40"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
+                </div>
+                {isLast && prices.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setPrices((prev) => prev.slice(0, -1))}
+                    aria-label={t("pricingManager.teeth.range.removeLast", "Remove the last tooth count")}
+                    data-testid={`pm-teeth-range-${i}-remove`}
+                    className="flex h-10 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white text-red-600 hover:border-red-200 hover:bg-red-50"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ) : null}
               </div>
               {err ? (
-                <p role="alert" className="text-base text-[#CF0202]" data-testid={`pm-teeth-range-error-${i}`}>
-                  {rowError[err]}
+                <p role="alert" className="text-sm text-[#CF0202]" data-testid={`pm-teeth-range-error-${i}`}>
+                  {t("pricingManager.teeth.range.errorPrice", "Enter a price such as 120.00, or leave it empty for now.")}
                 </p>
               ) : null}
             </div>
           )
         })}
+        {prices.length < MAX_TEETH ? (
+          <div className="flex min-w-0 flex-col justify-end gap-1">
+            <span className="select-none text-sm text-transparent" aria-hidden="true">&nbsp;</span>
+            <button
+              type="button"
+              onClick={() => setPrices((prev) => [...prev, ""])}
+              title={t("pricingManager.teeth.range.add", "Add tooth count")}
+              aria-label={t("pricingManager.teeth.range.add", "Add tooth count")}
+              data-testid="pm-teeth-range-add"
+              className="flex h-10 w-full items-center justify-center rounded-lg text-white"
+              style={{ background: "linear-gradient(to right, #a855f7, #3b82f6)" }}
+            >
+              <PlusCircle className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
       </div>
-      {checked && check.general === "too_many" ? (
-        <p role="alert" className="text-base text-[#CF0202]">{t("pricingManager.teeth.range.tooMany", "At most {{max}} ranges.", { max: MAX_TIERS })}</p>
-      ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" className="h-9 text-base" onClick={add} disabled={rows.length >= MAX_TIERS} data-testid="pm-teeth-range-add">
-          <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-          {t("pricingManager.teeth.range.add", "Add range")}
-        </Button>
         <Button type="button" className="h-9 text-base" onClick={save} disabled={saving} data-testid="pm-teeth-range-save">
-          {t("pricingManager.teeth.range.save", "Save ranges to draft")}
+          {t("pricingManager.teeth.range.save", "Save prices to draft")}
         </Button>
         {onCancel ? (
           <Button type="button" variant="secondary" className="h-9 text-base" onClick={onCancel} data-testid="pm-teeth-range-cancel">
