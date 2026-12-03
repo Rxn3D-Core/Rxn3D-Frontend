@@ -121,35 +121,34 @@ test.describe("Teeth pricing method @ laptop", () => {
     await expect(editor).toBeVisible()
     expect(await methodEntry(page, 11)).toMatchObject({ mode: "custom_per_count", payload: null })
 
-    // Overlap is refused before anything is sent.
-    await page.getByTestId("pm-teeth-range-0-max").fill("3")
-    await page.getByTestId("pm-teeth-range-add").click()
-    await expect(page.getByTestId("pm-teeth-range-1-min")).toHaveValue("4")
-    await page.getByTestId("pm-teeth-range-1-min").fill("2")
+    // A bad price is refused before anything is sent.
+    await page.getByTestId("pm-teeth-range-0-price").fill("abc")
     await page.getByTestId("pm-teeth-range-save").click()
-    await expect(page.getByTestId("pm-teeth-range-error-1")).toContainText("overlaps")
+    await expect(page.getByTestId("pm-teeth-range-error-0")).toBeVisible()
     expect((await methodEntry(page, 11)).payload).toBeNull()
 
-    await page.getByTestId("pm-teeth-range-1-min").fill("4")
+    // One cell per tooth count ("1 tooth", "2 teeth", ...), like the product form.
     await page.getByTestId("pm-teeth-range-0-price").fill("150")
+    await page.getByTestId("pm-teeth-range-add").click()
+    await expect(page.getByTestId("pm-teeth-range-1")).toContainText("2 teeth")
     if (SHOTS) await editor.screenshot({ path: `${SHOTS}/method-range-editor-1280.png` })
     await page.getByTestId("pm-teeth-range-save").click()
 
-    // The proposed ranges show in the compact grid, priced from the editor where a price was typed.
-    await expect(page.getByTestId("pm-teeth-proposed-teeth_tier:11:0:0:1-3")).toBeVisible()
-    await expect(page.getByTestId("pm-teeth-proposed-teeth_tier:11:0:0:4-n")).toBeVisible()
-    await expect(page.getByTestId("pm-price-teeth_tier:11:0:0:1-3")).toHaveValue("150.00")
+    // The proposed counts show in the compact grid, priced from the editor where a price was typed.
+    await expect(page.getByTestId("pm-teeth-proposed-teeth_tier:11:0:0:1-1")).toBeVisible()
+    await expect(page.getByTestId("pm-teeth-proposed-teeth_tier:11:0:0:2-2")).toBeVisible()
+    await expect(page.getByTestId("pm-price-teeth_tier:11:0:0:1-1")).toHaveValue("150.00")
     const entries = (await mockState(page)).draft.entries
     expect(entries.find((e: any) => e.field_key === "teeth_method:11").payload.tiers).toEqual([
-      { stage_id: 0, grade_id: 0, min_teeth: 1, max_teeth: 3 },
-      { stage_id: 0, grade_id: 0, min_teeth: 4, max_teeth: null },
+      { stage_id: 0, grade_id: 0, min_teeth: 1, max_teeth: 1 },
+      { stage_id: 0, grade_id: 0, min_teeth: 2, max_teeth: 2 },
     ])
 
     // The open range still needs a price; then it can be published and the ranges become real.
     await page.getByTestId("pm-apply-changes").click()
-    await expect(page.getByTestId("pm-review-blocking-teeth_method:11")).toContainText("4+ teeth")
+    await expect(page.getByTestId("pm-review-blocking-teeth_method:11")).toBeVisible()
     await page.getByTestId("pm-review-close").click()
-    await setPrice(page, "teeth_tier:11:0:0:4-n", "300")
+    await setPrice(page, "teeth_tier:11:0:0:2-2", "300")
     await page.getByTestId("pm-apply-changes").click()
     await expect(page.getByTestId("pm-review-blocking-teeth_method:11")).toHaveCount(0)
     await page.getByTestId("pm-publish").click()
@@ -157,7 +156,7 @@ test.describe("Teeth pricing method @ laptop", () => {
     await page.getByTestId("pm-review-done").click()
     await expect(page.getByTestId("pm-teeth-method-11-custom_per_count")).toBeChecked()
     await expect(page.getByTestId("pm-teeth-range-editor-11")).toHaveCount(0)
-    await expect(page.getByTestId("pm-price-teeth_tier:11:0:0:4-n")).toHaveValue("300.00")
+    await expect(page.getByTestId("pm-price-teeth_tier:11:0:0:2-2")).toHaveValue("300.00")
     expect((await mockState(page)).tiers["11"]).toHaveLength(2)
   })
 
