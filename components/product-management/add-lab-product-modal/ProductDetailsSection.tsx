@@ -548,6 +548,8 @@ type ProductDetailsSectionProps = {
   onJawPhotoChange?: (jawType: JawType, base64: string | null) => void
   /** Lab products require priced fields; superadmin global products omit pricing validation in UI. */
   pricingValidationMode?: "lab_required" | "superadmin_optional"
+  /** RXN-176: "details" hides base/teeth pricing, "pricing" shows only those; default shows everything (admin modal). */
+  mode?: "all" | "details" | "pricing"
 }
 
 export function ProductDetailsSection({
@@ -569,7 +571,10 @@ export function ProductDetailsSection({
   jawPhotos = {},
   onJawPhotoChange,
   pricingValidationMode = "lab_required",
+  mode = "all",
 }: ProductDetailsSectionProps) {
+  const showDetailsPart = mode !== "pricing"
+  const showPricingPart = mode !== "details"
   const enforceLabPricing = pricingValidationMode === "lab_required"
   const grades = useWatch({ control, name: "grades" }) || []
   const name = useWatch({ control, name: "name" }) || ""
@@ -886,20 +891,23 @@ export function ProductDetailsSection({
   return (
     <div className="px-4 sm:px-6 py-6 bg-white rounded-lg border border-gray-100">
       <div className="flex items-center gap-3 mb-6">
-        <Switch
-          checked={sections.productDetails}
-          onCheckedChange={() => toggleSection("productDetails")}
-          className="data-[state=checked]:bg-[#1162a8]"
-        />
+        {showDetailsPart && (
+          <Switch
+            checked={sections.productDetails}
+            onCheckedChange={() => toggleSection("productDetails")}
+            className="data-[state=checked]:bg-[#1162a8]"
+          />
+        )}
         <span className="font-semibold text-xl text-gray-900">
-          Product Details
+          {showDetailsPart ? "Product Details" : "Pricing"}
         </span>
         {hasErrors && (
           <AlertCircle className="h-5 w-5 text-red-500" />
         )}
       </div>
       
-      <div className={cn("space-y-6", !sections.productDetails && "opacity-50 pointer-events-none select-none")}>
+      <div className={cn("space-y-6", showDetailsPart && !sections.productDetails && "opacity-50 pointer-events-none select-none")}>
+          {showDetailsPart && (<>
           {/* Image Upload Section - Full Width on Mobile, Side on Desktop */}
           <div className="flex flex-col sm:flex-row gap-6">
             {/* Image Upload */}
@@ -1153,6 +1161,8 @@ export function ProductDetailsSection({
             getValidationError={getValidationError}
           />
 
+          </>)}
+          {showPricingPart && (<>
           {/* Base Price - Third Row */}
           <div className="grid gap-4 grid-cols-1">
             {/* Base Price */}
@@ -1233,6 +1243,8 @@ export function ProductDetailsSection({
             </div>
           </div>
 
+          </>)}
+          {showDetailsPart && (<>
           {/* Product configuration flags — single row */}
           <div className="flex flex-row flex-wrap gap-x-12 gap-y-4">
             {/* Is Single Stage Radio Button */}
@@ -1471,6 +1483,8 @@ export function ProductDetailsSection({
             </div>
           )}
 
+          </>)}
+          {showPricingPart && (<>
           {/* Charge per tooth Toggle */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
@@ -1511,6 +1525,7 @@ export function ProductDetailsSection({
               getValidationError={getValidationError}
             />
           </div>
+          </>)}
       </div>
 
       {/* Image Preview Modal */}

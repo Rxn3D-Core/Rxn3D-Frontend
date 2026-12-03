@@ -5,9 +5,13 @@
 //
 // Control endpoints (used by the Playwright specs):
 //   POST /__mock/reset                reset all state
-//   POST /__mock/scenario {...}       { access: "edit"|"view"|"none", sections: "ok"|"disabled"|"forbidden"|"error", publish: ... }
+//   POST /__mock/scenario {...}       { access: "edit"|"view"|"none", sections: "ok"|"disabled"|"forbidden"|"error", publish: ..., invoicing: "stage"|"product" }
 //   GET  /__mock/requests             recorded calls to /library/pricing-manager
 //   GET  /__mock/state                the current Lab Default, group, office and draft state
+//
+// RXN-178 (teeth pricing method): products with `method_owner: "lab"` can switch their method through a `method`
+// draft entry (key teeth_method:P); others answer 422 method_shared_product. Fields with `method` apply only under
+// that method. Review rows carry `blocking`, publish answers 422 teeth_method_incomplete, logs get `method` rows.
 import http from "node:http"
 import fs from "node:fs"
 import path from "node:path"
@@ -42,6 +46,9 @@ function reset() {
       { id: 2, published_at: "2026-11-25T18:00:00Z", effective_at: "2026-11-26T08:00:00Z", author_id: 2, author_name: "Sam Manager", scope_type: "group", scope_id: 1, scope_name: "Preferred Partners", field_key: "teeth_per_tooth:1", field_label: "Same price per tooth", product_id: 1, product_name: "Single Crown", old: "90.00", new: "85.00", applied_count: 2, skipped_count: 0, status: "applied" },
     ],
     nextLogId: 3,
+    // RXN-178: published teeth method per product (when switched) and price ranges created on publish.
+    methods: {},
+    tiers: {},
   }
   state.repeat = { lab: {}, group: {}, office: {} }
   for (const list of Object.values(seed.sections)) {
@@ -167,10 +174,104 @@ const ENTITY = { products: "product", addons: "addon", stages: "stage", repeat_s
 // Shapes follow the built API (E addendum 3): category is not resolved, pm_link is an entity reference,
 // the required-add-on flag is NOT a section field (it has its own endpoint, E-17).
 function rowFor(section, rec, scopeType, scopeId) {
-  return {
+  const row = {
     record: { id: rec.id, name: rec.name, code: rec.code || null, category: rec.category ?? null, subcategory: rec.subcategory ?? null, subcategory_id: null, stage_type: rec.stage_type ?? null, teeth_strategy: rec.teeth_strategy ?? null, config: rec.config ?? null, status: "Active", pm_link: { entity: ENTITY[section] ?? "product", id: rec.id } },
     fields: rec.fields.filter((f) => f.kind !== "required").map((f) => buildField(f, scopeType, scopeId)),
   }
+  return section === "products" ? withTeethMethod(row, rec, scopeType, scopeId) : row
+}
+
+// ---------- teeth pricing method (RXN-178) ----------
+const STRATEGY_NAMES = { same_per_tooth: "Same price per tooth", first_tooth_more: "First tooth costs more", custom_per_count: "Custom price for each count" }
+const productRec = (id) => seed.sections.products.find((r) => r.id === Number(id))
+const publishedMethod = (rec) => (rec?.teeth_strategy ? state.methods[rec.id] ?? rec.teeth_strategy : null)
+const methodDraft = (productId) => state.draft?.entries.get(entryKey("lab", 0, `teeth_method:${productId}`)) ?? null
+const tierToken = (t) => `${t.min_teeth}-${t.max_teeth === null || t.max_teeth === undefined ? "n" : t.max_teeth}`
+const tierKeyOf = (productId, t) => `teeth_tier:${productId}:${t.stage_id ?? 0}:${t.grade_id ?? 0}:${tierToken(t)}`
+const tierLabelOf = (rec, t) => `Tier price · ${rec.name} · ${t.max_teeth === null || t.max_teeth === undefined ? `${t.min_teeth}+ teeth` : `${t.min_teeth}-${t.max_teeth} teeth`}`
+const ownTiers = (rec) => state.tiers[rec.id] ?? []
+const proposedTiers = (rec) => (ownTiers(rec).length ? [] : (methodDraft(rec.id)?.payload?.tiers ?? []))
+
+function withTeethMethod(row, rec, scopeType, scopeId) {
+  const published = publishedMethod(rec)
+  const draft = published ? methodDraft(rec.id) : null
+  const strategy = draft?.mode ?? published
+  const reason = !published ? "not_teeth_based" : rec.method_owner !== "lab" ? "shared_product" : scopeType !== "lab" ? "not_lab_scope" : null
+  Object.assign(row.record, {
+    teeth_strategy: published,
+    teeth_strategy_draft: draft?.mode ?? null,
+    teeth_method_editable: reason === null,
+    teeth_method_readonly_reason: reason,
+    teeth_method_draft_tiers: draft?.payload?.tiers ?? null,
+  })
+  if (rec.method_owner !== "lab") return row
+  const who = draft ? "The pending method" : "Product Management"
+  const why = (ok) => (ok ? { applicable: true, inactive_reason: null } : { applicable: false, inactive_reason: `${who} uses ${STRATEGY_NAMES[strategy]}.` })
+  row.fields = row.fields.map((f) => {
+    const def = rec.fields.find((d) => d.key === f.field_key)
+    return def?.method ? { ...f, ...why(def.method === strategy) } : f
+  })
+  const scopeIdWire = scopeType === "lab" ? 0 : scopeId
+  for (const t of ownTiers(rec)) {
+    const def = { key: tierKeyOf(rec.id, t), label: tierLabelOf(rec, t), tab: "Tiers" }
+    row.fields.push({ ...buildField(def, scopeType, scopeId), ...why(strategy === "custom_per_count") })
+  }
+  if (scopeType === "lab") {
+    for (const t of proposedTiers(rec)) {
+      const key = tierKeyOf(rec.id, t)
+      row.fields.push({ ...buildField({ key, label: tierLabelOf(rec, t), tab: "Tiers" }, "lab", 0), value: null, lab_default_value: null, proposed: true, draft: draftOverlay("lab", scopeIdWire, key), ...why(strategy === "custom_per_count") })
+    }
+  }
+  return row
+}
+
+const fail422 = (error, message, errors = {}) => ({ status: 422, body: { success: false, message, error, errors } })
+
+/** Validates method entries like PriceDraftService::methodEntry; returns an error response or null. */
+function checkMethodEntries(entries) {
+  for (const [i, e] of entries.entries()) {
+    if (!String(e.field_key).startsWith("teeth_method:")) continue
+    const rec = productRec(e.field_key.split(":")[1])
+    if (e.scope_type !== "lab") return fail422("validation_failed", "The teeth pricing method is set on Lab Default only.", { [`entries.${i}.scope_type`]: ["The teeth pricing method is set on Lab Default only."] })
+    if (!STRATEGY_NAMES[e.mode]) return fail422("validation_failed", "Choose a teeth pricing method.", { [`entries.${i}.mode`]: ["Choose a teeth pricing method."] })
+    if (!rec || !publishedMethod(rec)) return fail422("field_not_editable", "This product is not priced per tooth.", { [`entries.${i}.field_key`]: ["This product is not priced per tooth."] })
+    if (rec.method_owner !== "lab") return fail422("method_shared_product", "This product is shared with other labs, so its teeth pricing method cannot be changed here.", { [`entries.${i}.field_key`]: ["Shared product."] })
+  }
+  return null
+}
+
+/** Drops draft prices of proposed ranges that the product's method entry no longer proposes. */
+function pruneProposed(productId) {
+  const d = state.draft
+  if (!d) return
+  const keep = new Set((methodDraft(productId)?.payload?.tiers ?? []).map((t) => tierKeyOf(productId, t)))
+  const own = new Set(ownTiers(productRec(productId) ?? { id: productId }).map((t) => tierKeyOf(productId, t)))
+  for (const [k, e] of d.entries) {
+    if (e.scope_type === "lab" && e.field_key.startsWith(`teeth_tier:${productId}:`) && !keep.has(e.field_key) && !own.has(e.field_key)) d.entries.delete(k)
+  }
+}
+
+const labDraftValue = (key) => {
+  const e = state.draft?.entries.get(entryKey("lab", 0, key))
+  return e && e.op === "set" ? e.value : state.lab[key] ?? null
+}
+
+/** What publish would refuse for a method entry (same rule as TeethMethodReadiness, product level only). */
+function methodBlocking(e) {
+  const productId = Number(e.field_key.split(":")[1])
+  const rec = productRec(productId)
+  if (e.mode === "custom_per_count") {
+    const tiers = ownTiers(rec).length ? ownTiers(rec) : (e.payload?.tiers ?? [])
+    if (!tiers.length) return [{ field_key: null, label: "Price ranges", reason: "no_tiers" }]
+    return tiers.map((t) => ({ key: tierKeyOf(productId, t), label: tierLabelOf(rec, t) })).flatMap(({ key, label }) => blank(key, label))
+  }
+  const keys = e.mode === "first_tooth_more" ? [`teeth_first:${productId}`, `teeth_addl:${productId}`] : [`teeth_per_tooth:${productId}`]
+  return keys.flatMap((key) => blank(key, rec.fields.find((f) => f.key === key)?.label ?? key))
+}
+function blank(key, label) {
+  const v = labDraftValue(key)
+  if (v === null || v === undefined || v === "") return [{ field_key: key, label, reason: "blank" }]
+  return Number(v) === 0 ? [{ field_key: key, label, reason: "zero" }] : []
 }
 
 function sectionResponse(section, q) {
@@ -237,7 +338,18 @@ function putEntries(body) {
   const d = ensureDraft()
   const stale = []
   for (const e of body.entries ?? []) {
-    d.entries.set(entryKey(e.scope_type, e.scope_id, e.field_key), { ...e })
+    const isMethod = String(e.field_key).startsWith("teeth_method:")
+    const key = entryKey(e.scope_type, e.scope_type === "lab" ? 0 : e.scope_id, e.field_key)
+    if (isMethod) {
+      const productId = Number(e.field_key.split(":")[1])
+      const tiers = e.payload?.tiers ?? []
+      // Choosing the published method again (with no ranges) removes the entry: the switch is undone.
+      if (e.mode === publishedMethod(productRec(productId)) && !tiers.length) d.entries.delete(key)
+      else d.entries.set(key, { ...e, kind: "method", scope_id: 0, payload: tiers.length ? { tiers } : null })
+      pruneProposed(productId)
+      continue
+    }
+    d.entries.set(key, { ...e })
   }
   d.version += 1
   d.updated_at = new Date().toISOString()
@@ -246,7 +358,11 @@ function putEntries(body) {
 
 function removeEntries(body) {
   const d = ensureDraft()
-  for (const k of body.keys ?? []) d.entries.delete(entryKey(k.scope_type, k.scope_id, k.field_key))
+  for (const k of body.keys ?? []) {
+    d.entries.delete(entryKey(k.scope_type, k.scope_id, k.field_key))
+    // Undoing a method switch also drops the prices of the ranges it proposed.
+    if (k.scope_type === "lab" && String(k.field_key).startsWith("teeth_method:")) pruneProposed(Number(k.field_key.split(":")[1]))
+  }
   d.version += 1
   d.updated_at = new Date().toISOString()
   return { version: d.version }
@@ -331,13 +447,21 @@ function leavePreview(groupId, officeId) {
   }
 }
 
+/** Label and product of a proposed range's price (it is not in the seed). */
+function proposedDef(key) {
+  const m = /^teeth_tier:(\d+):(\d+):(\d+):(\d+)-(\d+|n)$/.exec(key)
+  const rec = m ? productRec(m[1]) : null
+  if (!rec) return null
+  return { key, label: tierLabelOf(rec, { min_teeth: Number(m[4]), max_teeth: m[5] === "n" ? null : Number(m[5]) }), record: rec }
+}
+
 function reviewData() {
   const d = state.draft
   const entries = []
   let n = 0
   for (const e of d?.entries.values() ?? []) {
     n += 1
-    const def = defByKey(e.field_key)
+    const def = defByKey(e.field_key) ?? proposedDef(e.field_key)
     const sid = e.scope_type === "lab" ? 0 : e.scope_id
     const base = {
       entry_id: n,
@@ -355,7 +479,15 @@ function reviewData() {
       skipped_offices: 0,
       stale: !!e.stale,
     }
-    if (base.kind === "membership") {
+    if (base.kind === "method") {
+      const productId = Number(e.field_key.split(":")[1])
+      const rec = productRec(productId)
+      Object.assign(base, {
+        label: "Teeth pricing method", record_name: rec?.name ?? null, product_id: productId,
+        old_mode: publishedMethod(rec), new_mode: e.mode, payload: e.payload ?? null,
+        old_method_price_offices: 1, blocking: methodBlocking(e),
+      })
+    } else if (base.kind === "membership") {
       const officeId = Number(e.field_key.replace("member:", ""))
       base.label = findOffice(officeId)?.name ?? `Office ${officeId}`
       base.record_name = null
@@ -471,6 +603,13 @@ function routeMore({ res, url, sub, body, m }) {
 // ---------- publish, batches, change logs (FE-3) ----------
 function applyEntry(e, batch) {
   const kind = e.kind ?? "price"
+  if (kind === "method") {
+    const productId = Number(e.field_key.split(":")[1])
+    const rec = productRec(productId)
+    if (e.payload?.tiers?.length && !ownTiers(rec).length) state.tiers[productId] = e.payload.tiers.map((t) => ({ ...t }))
+    state.methods[productId] = e.mode
+    return { applied: 0, skipped: 0 }
+  }
   if (kind === "membership") {
     const officeId = Number(e.field_key.replace("member:", ""))
     const office = findOffice(officeId)
@@ -524,7 +663,7 @@ function runBatch(b) {
   b.review = review
   for (const e of b.entries) {
     const r = applyEntry(e)
-    const def = defByKey(e.field_key)
+    const def = defByKey(e.field_key) ?? proposedDef(e.field_key)
     const rv = review.find((x) => x.field_key === e.field_key && x.scope_type === e.scope_type && x.scope_id === e.scope_id)
     state.logs.push({
       id: state.nextLogId++, published_at: b.published_at, effective_at: b.effective_at ?? b.published_at, author_id: 1, author_name: "Olivia Admin",
@@ -532,7 +671,16 @@ function runBatch(b) {
       field_label: (e.kind === "membership" ? `${e.op === "join" ? "Added to" : "Removed from"} group` : def?.label ?? e.field_key),
       product_id: def?.record?.id ?? null, product_name: def?.record?.name ?? null,
       old: rv?.old ?? null, new: e.op === "set" ? money(e.value) : rv?.new ?? null, applied_count: r.applied, skipped_count: r.skipped, status: "applied",
+      change_type: e.kind ?? "price", old_json: null, new_json: null,
     })
+    if (e.kind === "method") {
+      const log = state.logs[state.logs.length - 1]
+      const productId = Number(e.field_key.split(":")[1])
+      Object.assign(log, {
+        field_label: "Teeth pricing method", product_id: productId, product_name: productRec(productId)?.name ?? null, old: null, new: null,
+        old_json: { strategy: rv?.old_mode ?? null }, new_json: { strategy: e.mode, ...(e.payload?.tiers ? { tiers: e.payload.tiers } : {}) },
+      })
+    }
   }
 }
 
@@ -555,6 +703,17 @@ function routeFe3({ res, url, sub, body, m }) {
     if (body?.mode === "schedule" && !(Date.parse(body.effective_at) > Date.now())) { send(res, 422, { success: false, message: "The effective time must be in the future.", error: "validation_failed", errors: { effective_at: ["The effective time must be in the future."] } }); return true }
     const entries = [...d.entries.values()]
     const review = reviewData().entries
+    // RXN-178: a method switch whose new prices are not filled in blocks the publish; the draft is kept.
+    const incomplete = review.filter((x) => x.kind === "method" && x.blocking.length)
+    if (incomplete.length) {
+      const errors = {}
+      for (const x of incomplete) errors[`entries.${x.entry_id}.mode`] = [`${x.record_name}: ${STRATEGY_NAMES[x.new_mode]} needs ${x.blocking.map((b) => b.label).join(", ")}.`]
+      send(res, 422, {
+        success: false, message: "Fill in the prices of the new teeth pricing method before publishing.", error: "teeth_method_incomplete", errors,
+        incomplete: incomplete.map((x) => ({ product_id: x.product_id, strategy: x.new_mode, missing: x.blocking.filter((b) => b.field_key).map((b) => b.field_key), no_tiers: x.blocking.some((b) => b.reason === "no_tiers") })),
+      })
+      return true
+    }
     const officeIds = new Set()
     for (const e of entries) {
       if (e.scope_type === "office") officeIds.add(e.scope_id)
@@ -633,7 +792,7 @@ function routeFe3({ res, url, sub, body, m }) {
 const rxn90 = (name) => JSON.parse(fs.readFileSync(path.join(here, "../fixtures/rxn-90", `${name}.json`), "utf8"))
 const LOCK = { price_locked: true, priced_at: "2026-11-18T12:00:00Z", price_lock_state: "locked" }
 function invoiceRoutes(p, m, res) {
-  if (m === "GET" && p === "/slip-settings/invoicing") { send(res, 200, rxn90("invoicing-settings.product")); return true }
+  if (m === "GET" && p === "/slip-settings/invoicing") { send(res, 200, rxn90(`invoicing-settings.${scenario.invoicing === "product" ? "product" : "stage"}`)); return true }
   if (m === "GET" && p === "/billing/product-invoices") {
     const list = rxn90("product-invoices.list")
     // 41 is locked, 42 is an older invoice without a lock, 40 is a frozen one.
@@ -716,7 +875,10 @@ http
           return r ? send(res, 200, r) : send(res, 404, { success: false, message: "Unknown section" })
         }
         if (m === "GET" && sub === "/draft") return ok(res, draftSummary())
-        if (m === "PUT" && sub === "/draft/entries") return ok(res, putEntries(body))
+        if (m === "PUT" && sub === "/draft/entries") {
+          const refused = checkMethodEntries(body?.entries ?? [])
+          return refused ? send(res, refused.status, refused.body) : ok(res, putEntries(body))
+        }
         if (m === "POST" && sub === "/draft/entries/remove") return ok(res, removeEntries(body))
         if (m === "POST" && sub === "/draft/bulk-adjust") return ok(res, bulkAdjust(body))
         const routed = routeMore({ res, url, sub, body, m }) || routeFe3({ res, url, sub, body, m })

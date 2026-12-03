@@ -134,12 +134,15 @@ export const STAGE_ONLY_TABS = ["stages"] as const
 
 /** The one price field a row edits directly in its Effective price cell, or null when it has detail. */
 export function singleEditableField(row: PmRow, hiddenTabs: readonly string[] = []): PmField | null {
+  // A product priced per tooth always opens its detail: the method radios live there (RXN-178).
+  if (row.record.teeth_strategy) return null
   const groups = groupFieldsByTab(row.fields, hiddenTabs)
   const all = groups.flatMap((g) => g.fields)
   return all.length === 1 ? all[0] : null
 }
 
 export function rowHasDetail(row: PmRow, hiddenTabs: readonly string[] = []): boolean {
+  if (row.record.teeth_strategy) return true
   return groupFieldsByTab(row.fields, hiddenTabs).flatMap((g) => g.fields).length > 1
 }
 

@@ -25,6 +25,7 @@ import {
 } from "@/lib/slip-relation-step-validation"
 import {
   firstProductModalValidationFailure,
+  isPricingStepField,
   tabHasValidationErrors,
 } from "@/lib/product-modal-tab-validation"
 import { ProductCreateFormSchema, type ProductCreateForm, type Extraction } from "@/lib/schemas"
@@ -116,6 +117,7 @@ const NO_SUBCATEGORIES_VALUE = "__NO_SUBCATEGORIES__"
 
 const ADD_PRODUCT_MODAL_TABS: { id: string; label: string; sectionKey: string | null }[] = [
   { id: "details", label: "Product Details", sectionKey: "productDetails" },
+  { id: "pricing", label: "Pricing", sectionKey: null },
   { id: "variation", label: "Variation", sectionKey: null },
   { id: "grades", label: "Grades", sectionKey: "grades" },
   { id: "stages", label: "Stages", sectionKey: "stages" },
@@ -406,8 +408,11 @@ export function AddProductModal({
   })
 
   const tabs = useMemo(
-    () => withoutAdvanceFieldsTab(ADD_PRODUCT_MODAL_TABS, advanceModeAllowed),
-    [advanceModeAllowed],
+    () =>
+      withoutAdvanceFieldsTab(ADD_PRODUCT_MODAL_TABS, advanceModeAllowed).filter(
+        (t) => t.id !== "pricing" || enforceLabPricing,
+      ),
+    [advanceModeAllowed, enforceLabPricing],
   )
 
   // Show all tabs when editing, progressive reveal when creating
@@ -425,6 +430,7 @@ export function AddProductModal({
       setVisibleTabs(
         new Set(
           ADD_PRODUCT_MODAL_TABS.map((tab) => tab.id).filter((id) => {
+            if (id === "pricing" && !enforceLabPricing) return false
             if (id === "variation" && !teethOn) return false
             if (id === "stages" && singleStage) return false
             return true
@@ -594,10 +600,12 @@ export function AddProductModal({
   /** Skip Variation when not per-tooth; skip Stages when product is single-stage (no workflow). */
   const tabsForNavigation = useMemo(() => {
     let tabs = withoutAdvanceFieldsTab([...ADD_PRODUCT_MODAL_TABS], advanceModeAllowed)
+    // RXN-176: the Pricing step exists in the lab product form only.
+    if (!enforceLabPricing) tabs = tabs.filter((t) => t.id !== "pricing")
     if (watchedIsTeethBased !== "Yes") tabs = tabs.filter((t) => t.id !== "variation")
     if (watchedIsSingleStage === "Yes") tabs = tabs.filter((t) => t.id !== "stages")
     return tabs
-  }, [watchedIsTeethBased, watchedIsSingleStage, advanceModeAllowed])
+  }, [watchedIsTeethBased, watchedIsSingleStage, advanceModeAllowed, enforceLabPricing])
 
   const currentTabIndex = tabsForNavigation.findIndex((tab) => tab.id === activeTab)
   const safeTabIndex = currentTabIndex >= 0 ? currentTabIndex : 0
@@ -614,9 +622,24 @@ export function AddProductModal({
         sections: { grades: sections.grades },
         jawPhotos,
       })
-      setManualDetailErrors(stepErrs)
+      // With a separate Pricing step the base/teeth price errors are checked there, not on Product Details.
+      const detailsOnlyErrs = enforceLabPricing ? stepErrs.filter((e) => !isPricingStepField(e.field)) : stepErrs
+      setManualDetailErrors(detailsOnlyErrs)
       void trigger(["name", "code", "category_id", "subcategory_id"])
-      if (stepErrs.length > 0) {
+      if (detailsOnlyErrs.length > 0) {
+        return
+      }
+    }
+
+    if (activeTab === "pricing") {
+      const values = getValues() as Record<string, unknown>
+      const priceErrs = collectProductDetailsStepErrors(values, {
+        enforceLabPricing,
+        sections: { grades: sections.grades },
+        jawPhotos,
+      }).filter((e) => isPricingStepField(e.field))
+      setManualDetailErrors(priceErrs)
+      if (priceErrs.length > 0) {
         return
       }
     }
@@ -1531,7 +1554,9 @@ export function AddProductModal({
     })
 
     const all = fail?.allErrors ?? []
-    setManualDetailErrors(all.filter((e) => tabHasValidationErrors("details", [e])))
+    setManualDetailErrors(
+      all.filter((e) => tabHasValidationErrors("details", [e]) || tabHasValidationErrors("pricing", [e])),
+    )
     setManualVariationErrors(all.filter((e) => tabHasValidationErrors("variation", [e])))
     setManualGradeErrors(all.filter((e) => tabHasValidationErrors("grades", [e])))
     setManualStageErrors(all.filter((e) => tabHasValidationErrors("stages", [e])))
@@ -1547,8 +1572,9 @@ export function AddProductModal({
       ),
     )
     if (fail) {
-      setVisibleTabs((prev) => new Set([...prev, fail.tabId]))
-      setActiveTab(fail.tabId)
+      const failTab = fail.tabId === "pricing" && !enforceLabPricing ? "details" : fail.tabId
+      setVisibleTabs((prev) => new Set([...prev, failTab]))
+      setActiveTab(failTab)
       return
     }
 
@@ -2238,7 +2264,11 @@ export function AddProductModal({
                       const isActive = activeTab === tab.id
                       const isVisible = visibleTabs.has(tab.id)
                       const isSectionOff = tab.sectionKey ? sections[tab.sectionKey as keyof typeof sections] === false : false
-                      const hasTabErrors = tabHasValidationErrors(tab.id, allManualAndClientErrors)
+                      const hasTabErrors =
+                        tabHasValidationErrors(tab.id, allManualAndClientErrors) ||
+                        (tab.id === "details" &&
+                          !enforceLabPricing &&
+                          tabHasValidationErrors("pricing", allManualAndClientErrors))
                       if (tab.id === "variation" && watchedIsTeethBased !== "Yes") return null
                       if (tab.id === "stages" && watchedIsSingleStage === "Yes") return null
                       if (!isVisible) return null
@@ -2288,8 +2318,32 @@ export function AddProductModal({
                     jawPhotos={jawPhotos}
                     onJawPhotoChange={handleJawPhotoChange}
                     pricingValidationMode={enforceLabPricing ? "lab_required" : "superadmin_optional"}
+                    mode={enforceLabPricing ? "details" : "all"}
                   />
                 </TabsContent>
+
+                {enforceLabPricing && (
+                  <TabsContent value="pricing" className="mt-0 p-6 focus-visible:outline-none">
+                    <ProductDetailsSection
+                      control={control}
+                      register={register}
+                      sections={sections}
+                      toggleSection={toggleSection}
+                      getValidationError={getValidationError}
+                      currentParentDropdownCategories={currentParentDropdownCategories}
+                      categoriesWithSubcategories={categoriesWithSubcategories}
+                      userRole={userRole}
+                      editingProduct={editingProduct}
+                      setValue={setValue}
+                      onImageChange={setImageBase64}
+                      currentImageBase64={imageBase64}
+                      jawPhotos={jawPhotos}
+                      onJawPhotoChange={handleJawPhotoChange}
+                      pricingValidationMode="lab_required"
+                      mode="pricing"
+                    />
+                  </TabsContent>
+                )}
 
                 <TabsContent value="variation" className="mt-0 p-6 focus-visible:outline-none">
                   <VariationSection

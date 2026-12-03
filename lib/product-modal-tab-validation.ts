@@ -26,6 +26,21 @@ export type ProductModalFieldError = {
   message: string
 }
 
+/** RXN-176: the base price and per-tooth pricing live on the second step ("Pricing"), not on Product Details. */
+export const PRICING_STEP_FIELDS = [
+  "base_price",
+  "is_teeth_based_price",
+  "teeth_pricing_type",
+  "teeth_price_per_tooth",
+  "teeth_first_tooth_price",
+  "teeth_additional_tooth_price",
+  "teeth_custom_prices",
+] as const
+
+export function isPricingStepField(field: string): boolean {
+  return PRICING_STEP_FIELDS.some((f) => field === f || field.startsWith(`${f}.`) || field.startsWith(`${f}[`))
+}
+
 /** Field prefixes owned by each product-modal tab (for tab error icons). */
 export const PRODUCT_MODAL_TAB_FIELD_PREFIXES: Record<string, string[]> = {
   details: [
@@ -33,7 +48,6 @@ export const PRODUCT_MODAL_TAB_FIELD_PREFIXES: Record<string, string[]> = {
     "code",
     "category_id",
     "subcategory_id",
-    "base_price",
     "type",
     "status",
     "sequence",
@@ -44,15 +58,10 @@ export const PRODUCT_MODAL_TAB_FIELD_PREFIXES: Record<string, string[]> = {
     "max_days_to_process",
     "enable_auto_billing",
     "auto_billing_days",
-    "is_teeth_based_price",
-    "teeth_pricing_type",
-    "teeth_price_per_tooth",
-    "teeth_first_tooth_price",
-    "teeth_additional_tooth_price",
-    "teeth_custom_prices",
     "show_jaw_photo",
     "jaw_photos",
   ],
+  pricing: [...PRICING_STEP_FIELDS],
   variation: ["enable_tooth_count_variation", "tooth_count_variations"],
   grades: ["grades", "has_grade_based_pricing", "default_grade_id"],
   stages: ["stages"],
@@ -150,14 +159,14 @@ export function firstProductModalValidationFailure(
     if (!first) first = { tabId, errors: errs }
   }
 
-  push(
-    "details",
-    collectProductDetailsStepErrors(v, {
-      enforceLabPricing,
-      sections: { grades: sections.grades },
-      jawPhotos: opts.jawPhotos,
-    }) as ProductDetailsFieldError[],
-  )
+  // The details collector also checks the base price and teeth pricing; those errors belong to the Pricing step.
+  const detailsStepErrors = collectProductDetailsStepErrors(v, {
+    enforceLabPricing,
+    sections: { grades: sections.grades },
+    jawPhotos: opts.jawPhotos,
+  }) as ProductDetailsFieldError[]
+  push("details", detailsStepErrors.filter((e) => !isPricingStepField(e.field)))
+  push("pricing", detailsStepErrors.filter((e) => isPricingStepField(e.field)))
 
   push(
     "variation",

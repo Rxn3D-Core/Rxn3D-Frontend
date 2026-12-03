@@ -18,8 +18,10 @@ import { ScopePicker } from "@/components/pricing-manager/scope-picker"
 import { SectionNav } from "@/components/pricing-manager/section-nav"
 import { SectionTable } from "@/components/pricing-manager/section-table"
 import { useAuth } from "@/contexts/auth-context"
+import { useInvoicingSettings } from "@/hooks/use-invoicing-settings"
 import { usePricingBatches, usePricingDraft, usePricingReview, usePricingSection, useRequiredAddons } from "@/hooks/use-pricing-manager"
 import { usePricingEdits } from "@/hooks/use-pricing-edits"
+import { getCustomerId } from "@/lib/dashboard-widgets"
 import { pricingManagerAccess } from "@/lib/pricing-manager/access"
 import { requiredFieldFor, rowHasDetail, STAGE_ONLY_TABS } from "@/lib/pricing-manager/fields"
 import { PRICING_MANAGER_PATH, parseSection, sectionsForView, type InvoiceView } from "@/lib/pricing-manager/sections"
@@ -51,14 +53,17 @@ export function PricingManagerPage() {
   const router = useRouter()
   const pathname = usePathname() ?? PRICING_MANAGER_PATH
   const searchParams = useSearchParams()
-  const { isSuperadmin, isActingAsLabAdmin, hasPermission, isLoading: authLoading } = useAuth()
+  const { user, isSuperadmin, isActingAsLabAdmin, hasPermission, isLoading: authLoading } = useAuth()
 
   const access = pricingManagerAccess({ fullAccess: isSuperadmin || isActingAsLabAdmin, hasPermission })
   const canEdit = access === "edit"
 
-  // The invoice view switch (Charge by stage / Charge by product) is hidden for now: the page always shows the
-  // stage view. InvoiceModeBanner and sectionsForView() stay in the code so it can come back.
-  const invoiceView: InvoiceView = "stage"
+  // The view follows the lab's invoicing setting (Lab profile > Invoicing): stage based labs see every section,
+  // product based labs do not see the stage-only sections and tabs. There is no switch. While the setting loads
+  // or fails to load the stage view is shown, the same as the product form. InvoiceModeBanner stays in the code.
+  const customerId = useMemo(() => getCustomerId(user), [user])
+  const invoicingSettings = useInvoicingSettings(typeof customerId === "number" && customerId > 0 ? customerId : null)
+  const invoiceView: InvoiceView = invoicingSettings.data?.invoicing_mode === "product" ? "product" : "stage"
 
   const visibleSections = sectionsForView(invoiceView)
   const requested = parseSection(searchParams?.get("section"))
