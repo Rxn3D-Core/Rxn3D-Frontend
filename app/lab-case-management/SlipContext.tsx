@@ -68,6 +68,7 @@ export type LabListingQuery = {
   delivery_date_end?: string;
   has_attachments?: boolean;
   product_name?: string;
+  stage_name?: string;
   page?: number;
   per_page?: number;
   order_by?: string;
@@ -337,6 +338,7 @@ export function SlipProvider({ children }: { children: ReactNode }) {
         if (requestQuery.delivery_date_start) params.set("delivery_date_start", requestQuery.delivery_date_start);
         if (requestQuery.delivery_date_end) params.set("delivery_date_end", requestQuery.delivery_date_end);
         if (requestQuery.has_attachments === true) params.set("has_attachments", "1");
+        if (requestQuery.stage_name) params.set("stage_name", requestQuery.stage_name);
         if (requestQuery.product_name) params.set("product_name", requestQuery.product_name);
         if (requestQuery.page != null) params.set("page", String(requestQuery.page));
         if (requestQuery.per_page != null) params.set("per_page", String(requestQuery.per_page));
