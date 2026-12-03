@@ -39,6 +39,20 @@ export type PmRepeatMode = "none" | "percent" | "fixed" | "full"
 
 export type PmDraftOp = "set" | "clear" | "join" | "leave"
 
+/** A product's teeth pricing method (RXN-178). */
+export type PmTeethStrategy = "same_per_tooth" | "first_tooth_more" | "custom_per_count"
+
+/** Why the method radios are read-only (RXN-178), in precedence order. */
+export type PmTeethMethodReadonlyReason = "not_teeth_based" | "shared_product" | "not_lab_scope"
+
+/** A price range a pending switch to custom prices proposes; 0 = no stage / grade, `max_teeth` null = open ended. */
+export interface PmTeethTier {
+  stage_id: number
+  grade_id: number
+  min_teeth: number
+  max_teeth: number | null
+}
+
 /** The server draft entry that sits on top of a field (so edits survive section/filter/scope switches). */
 export interface PmDraftOverlay {
   op: PmDraftOp
@@ -76,6 +90,8 @@ export interface PmField {
   /** Display only: "Per stage/slip", "Per case", "Per tooth", ... Owned by Product Management. */
   charge_unit: string | null
   readonly: boolean
+  /** RXN-178: a price range proposed by a pending method switch; it does not exist until publish. */
+  proposed?: boolean
 }
 
 export interface PmEntityLink {
@@ -98,7 +114,13 @@ export interface PmRecord {
     charge_timing?: "per_stage" | "per_case"
     charge_scope?: string | null
   } | null
-  teeth_strategy?: "same_per_tooth" | "first_tooth_more" | "custom_per_count" | null
+  teeth_strategy?: PmTeethStrategy | null
+  /** RXN-178: the pending method of the open draft (null when none). `teeth_strategy` stays the published one. */
+  teeth_strategy_draft?: PmTeethStrategy | null
+  teeth_method_editable?: boolean
+  teeth_method_readonly_reason?: PmTeethMethodReadonlyReason | null
+  /** The ranges a pending switch to custom prices proposes, or null. */
+  teeth_method_draft_tiers?: PmTeethTier[] | null
   subcategory_id?: number | null
   status?: string | null
   /**
@@ -155,7 +177,7 @@ export interface PmSectionQuery {
   per_page?: number
 }
 
-export type PmDraftKind = "price" | "repeat" | "required" | "membership"
+export type PmDraftKind = "price" | "repeat" | "required" | "membership" | "method"
 
 /** One entry sent to `PUT /draft/entries`. `scope_id` is 0 for Lab Default (design doc A2.8). */
 export interface PmDraftEntryInput {
@@ -165,7 +187,8 @@ export interface PmDraftEntryInput {
   field_key: string
   op: PmDraftOp
   value?: PmMoney
-  mode?: PmRepeatMode | null
+  /** A repeat rule mode, or the teeth pricing method for kind `method`. */
+  mode?: PmRepeatMode | PmTeethStrategy | null
   flag?: boolean | null
   payload?: Record<string, unknown> | null
 }
@@ -304,13 +327,33 @@ export interface PmReviewEntry {
   record_name?: string | null
   old: PmMoney
   new: PmMoney
-  old_mode?: PmRepeatMode | null
-  new_mode?: PmRepeatMode | null
+  /** For kind `method` these carry the published and the drafted teeth pricing method. */
+  old_mode?: PmRepeatMode | PmTeethStrategy | null
+  new_mode?: PmRepeatMode | PmTeethStrategy | null
   old_flag?: boolean | null
   new_flag?: boolean | null
   affected_offices: number
   skipped_offices: number
   stale: boolean
+  /** RXN-178 method rows: the product, offices whose old-method prices stop applying, and what publish would refuse. */
+  product_id?: number
+  old_method_price_offices?: number
+  blocking?: PmMethodBlocker[]
+}
+
+/** A price the new teeth method still needs: `field_key` is null for "no price ranges" (`no_tiers`). */
+export interface PmMethodBlocker {
+  field_key: string | null
+  label: string
+  reason: "blank" | "zero" | "no_tiers"
+}
+
+/** One product in the 422 `teeth_method_incomplete` publish error (top-level `incomplete`). */
+export interface PmMethodIncomplete {
+  product_id: number
+  strategy: PmTeethStrategy
+  missing: string[]
+  no_tiers?: boolean
 }
 
 export interface PmReview {
@@ -363,6 +406,10 @@ export interface PmChangeLog {
   product_name?: string | null
   old: PmMoney
   new: PmMoney
+  /** `method` rows (RXN-178) carry the strategies in `old_json` / `new_json`. */
+  change_type?: string | null
+  old_json?: { strategy?: PmTeethStrategy | null } & Record<string, unknown> | null
+  new_json?: { strategy?: PmTeethStrategy | null } & Record<string, unknown> | null
   applied_count: number
   skipped_count: number
   status: "scheduled" | "applied" | "skipped" | "failed"

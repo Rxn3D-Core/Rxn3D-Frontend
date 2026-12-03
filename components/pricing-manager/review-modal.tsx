@@ -10,8 +10,10 @@ import { ScheduleFields } from "@/components/pricing-manager/schedule-fields"
 import { useDiscardDraft, usePricingBatch, usePricingReview, usePublishDraft } from "@/hooks/use-pricing-manager"
 import { amountText, flagText } from "@/lib/pricing-manager/format"
 import { checkSchedule, newIdempotencyKey } from "@/lib/pricing-manager/schedule"
+import { blockerReasonText, incompleteLines, strategyLabel } from "@/lib/pricing-manager/teeth-method"
 import { timeZoneLabel } from "@/lib/timezone"
-import type { PmReviewEntry } from "@/types/pricing-manager"
+import { teethMethodIncomplete } from "@/services/pricing-manager-service"
+import type { PmRepeatMode, PmReviewEntry } from "@/types/pricing-manager"
 
 interface ReviewModalProps {
   open: boolean
@@ -21,15 +23,19 @@ interface ReviewModalProps {
 }
 
 function changeText(t: Parameters<typeof amountText>[0], e: PmReviewEntry): { old: string; next: string } {
+  if (e.kind === "method") return { old: strategyLabel(t, e.old_mode), next: strategyLabel(t, e.new_mode) }
   if (e.kind === "required") return { old: flagText(t, e.old_flag), next: flagText(t, e.new_flag) }
   if (e.kind === "membership") {
     return e.op === "join"
       ? { old: t("pricingManager.review.notMember", "Not in the group"), next: t("pricingManager.review.joins", "In the group") }
       : { old: t("pricingManager.review.member", "In the group"), next: t("pricingManager.review.leaves", "Not in the group") }
   }
+  // Only method rows carry a teeth strategy in the mode columns; every other row has a repeat mode or none.
+  const oldMode = e.old_mode as PmRepeatMode | null | undefined
+  const newMode = e.new_mode as PmRepeatMode | null | undefined
   return {
-    old: amountText(t, e.old, e.old_mode),
-    next: e.op === "clear" && e.new === null ? t("pricingManager.review.inherit", "Inherited") : amountText(t, e.new, e.new_mode),
+    old: amountText(t, e.old, oldMode),
+    next: e.op === "clear" && e.new === null ? t("pricingManager.review.inherit", "Inherited") : amountText(t, e.new, newMode),
   }
 }
 
@@ -48,6 +54,8 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [batchId, setBatchId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // RXN-178: publish refused because a new teeth pricing method is not priced yet; the draft is kept.
+  const [incomplete, setIncomplete] = useState<string[] | null>(null)
   const keyRef = useRef<string>("")
   // State updates are async, so two quick clicks need a synchronous lock as well as the idempotency key.
   const sending = useRef(false)
@@ -62,6 +70,7 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
       setConfirmDiscard(false)
       setBatchId(null)
       setError(null)
+      setIncomplete(null)
     }
   }, [open])
 
@@ -84,6 +93,7 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
     if (!canPublish || sending.current) return
     sending.current = true
     setError(null)
+    setIncomplete(null)
     publish.mutate(
       mode === "now"
         ? { mode: "now", idempotency_key: keyRef.current }
@@ -92,6 +102,12 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
         onSuccess: (b) => setBatchId(b.id),
         onError: (e) => {
           sending.current = false
+          const missing = teethMethodIncomplete(e)
+          if (missing) {
+            setIncomplete(incompleteLines(t, missing, entries))
+            void review.refetch()
+            return
+          }
           setError(e instanceof Error ? e.message : t("pricingManager.review.publishFailed", "Could not publish."))
         },
       },
@@ -208,6 +224,7 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
                             <tr key={e.entry_id} data-testid={`pm-review-row-${e.scope_type}-${e.scope_id}-${e.field_key}`} className="border-b border-[#EDEEF0] align-top last:border-0">
                               <td className="px-4 py-2">
                                 <div className="font-medium text-gray-900">{e.record_name ? `${e.record_name} · ${e.label}` : e.label}</div>
+                                {e.kind === "method" ? <MethodNotes entry={e} /> : null}
                                 {e.stale ? (
                                   <span data-testid={`pm-review-stale-${e.field_key}`} className="mt-1 inline-flex rounded-full bg-[#FFF1D6] px-2.5 py-0.5 text-base font-medium text-[#8A5200]">
                                     {t("pricingManager.review.stale", "Changed since you edited it")}
@@ -258,10 +275,50 @@ export function ReviewModal({ open, onOpenChange, timeZone, canEdit }: ReviewMod
                   {error}
                 </p>
               ) : null}
+              {incomplete ? (
+                <div role="alert" className="flex flex-col gap-1 rounded-lg bg-[#FDECEC] px-4 py-3 text-base text-[#8B0000]" data-testid="pm-publish-method-incomplete">
+                  <p className="font-semibold">{t("pricingManager.teeth.incompleteTitle", "Fill in the prices of the new teeth pricing method before publishing. Your draft is kept.")}</p>
+                  {incomplete.length ? (
+                    <ul className="list-disc pl-5">
+                      {incomplete.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
             </>
           )}
         </div>
       )}
     </PmModal>
+  )
+}
+
+/** Under a method row: offices whose old-method prices stop applying, and what publish still needs (RXN-178). */
+function MethodNotes({ entry }: { entry: PmReviewEntry }) {
+  const { t } = useTranslation()
+  const offices = entry.old_method_price_offices ?? 0
+  const blocking = entry.blocking ?? []
+  return (
+    <div className="mt-1 flex flex-col gap-1 text-base font-normal">
+      {offices > 0 ? (
+        <p className="text-gray-700" data-testid={`pm-review-method-offices-${entry.field_key}`}>
+          {t("pricingManager.teeth.oldMethodOffices", "Offices with their own prices for the old method: {{count}}. Those prices stay saved but stop applying.", { count: offices })}
+        </p>
+      ) : null}
+      {blocking.length ? (
+        <div className="text-[#8B0000]" data-testid={`pm-review-blocking-${entry.field_key}`}>
+          <p>{t("pricingManager.teeth.blockingTitle", "Publishing is blocked until these prices are filled in:")}</p>
+          <ul className="list-disc pl-5">
+            {blocking.map((b) => (
+              <li key={`${b.field_key ?? "tiers"}-${b.reason}`}>
+                {b.reason === "no_tiers" ? blockerReasonText(t, b.reason) : `${b.label} (${blockerReasonText(t, b.reason)})`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
   )
 }

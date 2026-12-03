@@ -151,7 +151,7 @@ test.describe("Invoice price lock @ laptop", () => {
   const rowItem = (page: Page, id: number, what: string) => page.locator(`[data-testid="product-invoices-row-${id}-${what}"]:visible`).first()
 
   async function openInvoices(page: Page) {
-    await resetMock(page)
+    await resetMock(page, { invoicing: "product" }) // product invoices exist only for product based labs
     await signInLabAdmin(page)
     await page.goto("/billing/charge-management")
     await expect(rowItem(page, 41, "regenerate")).toBeVisible({ timeout: 90_000 })

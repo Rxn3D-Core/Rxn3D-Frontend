@@ -42,7 +42,16 @@
       { "id": 7, "name": "Hawley", "code": "HAW", "category": "Orthodontics", "subcategory": "Retainers", "pm": "/lab-product-library/products", "fields": [ { "key": "product_base:7", "label": "Price", "tab": null, "value": "95.00" } ] },
       { "id": 8, "name": "Clear (Essix)", "code": "ESSIX", "category": "Orthodontics", "subcategory": "Retainers", "pm": "/lab-product-library/products", "fields": [ { "key": "product_base:8", "label": "Price", "tab": null, "value": "50.00" } ] },
       { "id": 9, "name": "Clear Aligners", "code": "CA", "category": "Orthodontics", "subcategory": "Clear Aligners", "pm": "/lab-product-library/products", "fields": [ { "key": "product_base:9", "label": "Price", "tab": null, "value": null } ] },
-      { "id": 10, "name": "Sleep Apnea Device", "code": "SPD", "category": "Removables Restorations", "subcategory": "Other Removable appliance", "pm": "/lab-product-library/products", "fields": [ { "key": "product_base:10", "label": "Price", "tab": null, "value": "450.00" } ] }
+      { "id": 10, "name": "Sleep Apnea Device", "code": "SPD", "category": "Removables Restorations", "subcategory": "Other Removable appliance", "pm": "/lab-product-library/products", "fields": [ { "key": "product_base:10", "label": "Price", "tab": null, "value": "450.00" } ] },
+      { "_comment": "RXN-178: a lab-owned teeth product whose method can be switched in the draft. Fields with `method` apply only under that method (published or pending).",
+        "id": 11, "name": "Flexible Partial", "code": "FLEX", "teeth_strategy": "same_per_tooth", "method_owner": "lab", "stage_type": "Single stage", "category": "Removables Restorations", "subcategory": "Partials", "pm": "/lab-product-library/products",
+        "fields": [
+          { "key": "product_base:11", "label": "Product price · Flexible Partial", "tab": null, "value": "0.00" },
+          { "key": "teeth_per_tooth:11", "label": "Price per tooth · Flexible Partial", "tab": "Teeth", "value": "60.00", "method": "same_per_tooth" },
+          { "key": "teeth_first:11", "label": "First tooth · Flexible Partial", "tab": "Teeth", "value": null, "method": "first_tooth_more" },
+          { "key": "teeth_addl:11", "label": "Additional tooth · Flexible Partial", "tab": "Teeth", "value": null, "method": "first_tooth_more" },
+          { "key": "stage_price:11:5", "label": "Stage price · Flexible Partial · Try in with teeth", "tab": "Stages", "value": "20.00" }
+        ] }
     ],
     "addons": [
       { "id": 13, "name": "Wire clasp", "code": "", "category": "Reinforcements", "subcategory": "Framework Systems", "pm": "/lab-product-library/add-ons", "fields": [ { "key": "addon_base:13", "label": "Catalog price", "tab": null, "unit": "per_stage", "value": "20.00" } ] },

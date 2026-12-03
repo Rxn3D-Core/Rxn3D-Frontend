@@ -47,8 +47,14 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     const panel = page.getByTestId("pm-detail-table-3")
     await expect(panel.getByRole("radio", { name: "Custom price for each count" })).toBeChecked()
     await expect(panel.getByRole("radio", { name: "Same price per tooth" })).not.toBeChecked()
-    await expect(panel.getByRole("columnheader", { name: "Charge rule" })).toBeVisible()
+    // The counts are compact price boxes in a wrapping grid (like the Product Management editor), not one table row each.
+    await expect(panel.getByRole("table")).toHaveCount(0)
+    await expect(page.getByTestId("pm-teeth-grid-3")).toBeVisible()
     await expect(page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:1-2")).toContainText("1-2 teeth")
+    const first = await page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:1-2").boundingBox()
+    const second = await page.getByTestId("pm-field-row-teeth_tier:3:S0:G0:3-5").boundingBox()
+    expect(first && second && Math.abs(first.y - second.y) < 4).toBeTruthy() // side by side on one row
+    expect(first && second && second.x > first.x).toBeTruthy() // in tooth-count order
 
     // Stages: base price column, plain Code header, no Category column.
     await page.getByTestId("pm-section-stages").click()
@@ -254,6 +260,22 @@ test.describe("Pricing Manager FE-1 @ laptop", () => {
     await openPricingManager(page)
     await page.getByTestId("pm-show-detail-2").click()
     expect(await textSmallerThan(page, '[data-testid="pricing-manager-page"]')).toEqual([])
+  })
+
+  test("the view follows the lab's invoicing mode: stage based shows stage sections, product based hides them", async ({ page }) => {
+    await resetMock(page)
+    await signInLabAdmin(page)
+    await openPricingManager(page)
+    await expect(page.getByTestId("pm-section-stages")).toBeVisible()
+    await expect(page.getByTestId("pm-section-repeat_stages")).toBeVisible()
+    await expect(page.getByTestId("pm-invoice-banner")).toHaveCount(0) // there is no switch
+
+    await resetMock(page, { invoicing: "product" })
+    await page.reload()
+    await expect(page.getByTestId("pm-section-products")).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByTestId("pm-section-stages")).toHaveCount(0)
+    await expect(page.getByTestId("pm-section-repeat_stages")).toHaveCount(0)
+    await expect(page.getByTestId("pm-invoice-banner")).toHaveCount(0)
   })
 
   test("view-only permission is read-only; no permission is hidden", async ({ page }) => {
