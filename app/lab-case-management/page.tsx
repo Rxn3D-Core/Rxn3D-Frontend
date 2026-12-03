@@ -315,10 +315,11 @@ export default function LabSlipV3Page() {
       selectedStatuses.join(","),
       officeFilter,
       productType,
+      stageFilter,
       dateRangeKey,
       showWithAttachments ? "attachments" : "",
     ].join("|"),
-    [debouncedSearch, selectedLocations, selectedStatuses, officeFilter, productType, dateRangeKey, showWithAttachments]
+    [debouncedSearch, selectedLocations, selectedStatuses, officeFilter, productType, stageFilter, dateRangeKey, showWithAttachments]
   )
   const prevFilterSigRef = useRef<string | null>(null)
 
@@ -361,13 +362,14 @@ export default function LabSlipV3Page() {
       office_code: officeFilter !== "All" ? officeFilter : undefined,
       statuses: selectedStatuses.length > 0 ? selectedStatuses : undefined,
       has_attachments: showWithAttachments ? true : undefined,
+      stage_name: stageFilter !== "All" ? stageFilter : undefined,
       product_name: productType !== "All" ? productType : undefined,
       delivery_date_start: dateRange.start ? formatYmd(dateRange.start) : undefined,
       delivery_date_end: dateRange.end ? formatYmd(dateRange.end) : undefined,
       page: pageToFetch,
       per_page: itemsPerPage,
     })
-  }, [listingPageReady, filterSig, currentPage, itemsPerPage, fetchLabSlips, selectedLocations, selectedStatuses, officeFilter, showWithAttachments, productType, dateRange.start, dateRange.end])
+  }, [listingPageReady, filterSig, currentPage, itemsPerPage, fetchLabSlips, selectedLocations, selectedStatuses, officeFilter, showWithAttachments, productType, stageFilter, dateRange.start, dateRange.end])
 
   // Advanced-filter dropdown options accumulate across fetches instead of being
   // derived solely from the latest (already-filtered) `slips` response — otherwise
@@ -450,13 +452,10 @@ export default function LabSlipV3Page() {
       if (doctorFilter !== "All" && slip.doctor !== doctorFilter) {
         return false
       }
-      if (stageFilter !== "All" && !(slip.stageNames || []).includes(stageFilter)) {
-        return false
-      }
       return true
     })
     return sortRows(filtered, sortKey, sortDirection, selectedLocations.length === 0)
-  }, [selectedLocations, slips, doctorFilter, stageFilter, sortKey, sortDirection])
+  }, [selectedLocations, slips, doctorFilter, sortKey, sortDirection])
 
   const handleSortChange = useCallback((key: ColumnKey) => {
     if (sortKey === key) {
@@ -466,7 +465,7 @@ export default function LabSlipV3Page() {
       setSortDirection("asc")
     }
   }, [sortKey])
-  const clientFiltering = doctorFilter !== "All" || stageFilter !== "All"
+  const clientFiltering = doctorFilter !== "All"
   const totalListingCount = clientFiltering ? slipsPage.length : labListingPagination?.total ?? slips.length
   const maxPage = clientFiltering ? 1 : Math.max(1, labListingPagination?.last_page ?? 1)
 
