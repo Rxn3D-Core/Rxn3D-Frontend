@@ -7,6 +7,8 @@ export const PM_API = process.env.E2E_API_URL ?? "http://127.0.0.1:8162"
 export type MockScenario = {
   access?: "edit" | "view" | "none"
   sections?: "ok" | "disabled" | "forbidden" | "error"
+  /** The lab's invoicing setting; the Pricing Manager view follows it (default stage). */
+  invoicing?: "stage" | "product"
   [key: string]: unknown
 }
 

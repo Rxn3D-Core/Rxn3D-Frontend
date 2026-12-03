@@ -13,6 +13,7 @@ import { useChangeLogs, useLocateChangeLog, usePricingSection, useScopes } from 
 import { pricingManagerAccess } from "@/lib/pricing-manager/access"
 import { amountText } from "@/lib/pricing-manager/format"
 import { PRICING_MANAGER_PATH, pricingManagerHref } from "@/lib/pricing-manager/sections"
+import { strategyLabel } from "@/lib/pricing-manager/teeth-method"
 import { formatInstant } from "@/lib/timezone"
 import { useViewerTimeZone } from "@/lib/timezone/use-viewer-time-zone"
 import { isPricingManagerDisabled, isPricingManagerForbidden } from "@/services/pricing-manager-service"
@@ -135,6 +136,10 @@ export function ChangeLogsPage() {
 
   const scopeLabel = (r: PmChangeLog) =>
     r.scope_type === "lab" ? t("pricingManager.scope.labDefault", "Lab Default") : r.scope_name
+  // A teeth pricing method row (RXN-178) has no amounts: old and new are the methods in old_json / new_json.
+  const isMethod = (r: PmChangeLog) => r.change_type === "method"
+  const oldText = (r: PmChangeLog) => (isMethod(r) ? strategyLabel(t, r.old_json?.strategy) : amountText(t, r.old))
+  const newText = (r: PmChangeLog) => (isMethod(r) ? strategyLabel(t, r.new_json?.strategy) : amountText(t, r.new))
 
   return (
     <main className="flex h-full min-w-0 flex-col gap-4 overflow-y-auto bg-white pb-4 [&>*]:shrink-0 [&>*:not(header)]:mx-6" data-testid="pm-change-logs-page">
@@ -265,8 +270,8 @@ export function ChangeLogsPage() {
                     <td className="px-2 py-2">
                       <div className="font-medium text-gray-900">{r.product_name ? `${r.product_name} · ${r.field_label}` : r.field_label}</div>
                     </td>
-                    <td className="px-2 py-2 tabular-nums">
-                      {amountText(t, r.old)} <span aria-hidden="true">→</span> <span className="font-medium">{amountText(t, r.new)}</span>
+                    <td className="px-2 py-2 tabular-nums" data-testid={`pm-log-change-${r.id}`}>
+                      {oldText(r)} <span aria-hidden="true">→</span> <span className="font-medium">{newText(r)}</span>
                     </td>
                     <td className="px-2 py-2 tabular-nums">
                       {t("pricingManager.logs.applied", "Applied {{applied}}, skipped {{skipped}}", { applied: r.applied_count, skipped: r.skipped_count })}
@@ -310,7 +315,7 @@ export function ChangeLogsPage() {
             <dt className="font-semibold">{t("pricingManager.logs.scope", "Scope")}</dt>
             <dd>{scopeLabel(snapshot)}</dd>
             <dt className="font-semibold">{t("pricingManager.logs.oldNew", "Old to new")}</dt>
-            <dd>{amountText(t, snapshot.old)} → {amountText(t, snapshot.new)}</dd>
+            <dd>{oldText(snapshot)} → {newText(snapshot)}</dd>
             <dt className="font-semibold">{t("pricingManager.logs.author", "Author")}</dt>
             <dd>{snapshot.author_name}</dd>
             <dt className="font-semibold">{t("pricingManager.logs.published", "Published")}</dt>

@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next"
 import { useToast } from "@/hooks/use-toast"
 import { useRemoveDraftEntries, useSaveDraftEntries } from "@/hooks/use-pricing-manager"
 import { buildClearOverride, buildPriceEdit, entryKeyForField } from "@/lib/pricing-manager/fields"
-import { isDraftConflict } from "@/services/pricing-manager-service"
+import { draftErrorTitle } from "@/lib/pricing-manager/teeth-method"
+import { isDraftConflict, PricingManagerApiError } from "@/services/pricing-manager-service"
 import type { PriceInputError } from "@/components/pricing-manager/price-input"
 import type { PmDraftEntryInput, PmDraftEntryKey, PmField, PmScope } from "@/types/pricing-manager"
 
@@ -20,7 +21,7 @@ export function usePricingEdits(scope: PmScope, canEdit: boolean, draftVersion?:
   const remove = useRemoveDraftEntries()
 
   const submit = useCallback(
-    (entries: PmDraftEntryInput[]) => {
+    (entries: PmDraftEntryInput[], onFailed?: () => void) => {
       save.mutate(
         { entries, ifVersion: draftVersion },
         {
@@ -36,11 +37,14 @@ export function usePricingEdits(scope: PmScope, canEdit: boolean, draftVersion?:
             }
           },
           onError: (error) => {
+            onFailed?.()
+            // RXN-178: method_shared_product / field_not_editable get a plain sentence instead of the server text.
+            const known = draftErrorTitle(t, error instanceof PricingManagerApiError ? error.code : null)
             toast({
               title: isDraftConflict(error)
                 ? t("pricingManager.draft.conflict", "The draft was changed by someone else")
                 : t("pricingManager.draft.saveFailed", "Could not save the draft change"),
-              description: error instanceof Error ? error.message : undefined,
+              description: known ?? (error instanceof Error ? error.message : undefined),
               variant: "destructive",
             })
           },
@@ -79,6 +83,13 @@ export function usePricingEdits(scope: PmScope, canEdit: boolean, draftVersion?:
 
   const saveEntry = useCallback((entry: PmDraftEntryInput) => canEdit && submit([entry]), [canEdit, submit])
   const undoKey = useCallback((key: PmDraftEntryKey) => canEdit && remove.mutate([key]), [canEdit, remove])
+  /** Several entries in one request (a method switch with its price ranges); `onFailed` runs when the save is refused. */
+  const saveEntries = useCallback(
+    (entries: PmDraftEntryInput[], onFailed?: () => void) => {
+      if (canEdit) submit(entries, onFailed)
+    },
+    [canEdit, submit],
+  )
 
-  return { onCommit, onClearOverride, onUndoDraft, saveEntry, undoKey, saving: save.isPending || remove.isPending }
+  return { onCommit, onClearOverride, onUndoDraft, saveEntry, saveEntries, undoKey, saving: save.isPending || remove.isPending }
 }

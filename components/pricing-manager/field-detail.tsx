@@ -4,6 +4,7 @@ import type React from "react"
 import { useTranslation } from "react-i18next"
 import { FieldMatrix } from "@/components/pricing-manager/field-matrix"
 import { PriceInput, type PriceInputError } from "@/components/pricing-manager/price-input"
+import { TeethPricingPanel } from "@/components/pricing-manager/teeth-pricing-panel"
 import { groupFieldsByTab } from "@/lib/pricing-manager/fields"
 import { tabFallbackLabel, tabSlug } from "@/lib/pricing-manager/labels"
 import type { PmField, PmFieldSource, PmRow, PmScope } from "@/types/pricing-manager"
@@ -58,6 +59,7 @@ export function FieldDetail({
 }: FieldDetailProps) {
   const { t } = useTranslation()
   const tabLabel = useTabLabel()
+  const sourceLabel = useSourceLabel()
   if (row.record.config?.charge_timing !== undefined) {
     return (
       <AbutmentDetail
@@ -86,7 +88,7 @@ export function FieldDetail({
       />
     )
   }
-  const groups = mergeTeethGroups(groupFieldsByTab(row.fields, hiddenTabs))
+  const groups = mergeTeethGroups(groupFieldsByTab(row.fields, hiddenTabs), !!row.record.teeth_strategy)
   const current = groups.find((g) => g.tab === activeTab) ?? groups[0]
   if (!current) return null
   const recordId = row.record.id
@@ -97,7 +99,9 @@ export function FieldDetail({
         <div role="tablist" aria-label={t("pricingManager.detail.tabs", "Pricing detail tabs")} className="flex flex-wrap gap-1 border-b border-gray-200">
           {groups.map((group) => {
             const selected = group.tab === current.tab
-            const drafts = group.fields.filter((f) => f.draft).length
+            // A pending method switch (RXN-178) is a draft change of the Teeth tab too.
+            const methodPending = group.tab === TEETH_TAB && !!row.record.teeth_strategy_draft && row.record.teeth_strategy_draft !== row.record.teeth_strategy
+            const drafts = group.fields.filter((f) => f.draft).length + (methodPending ? 1 : 0)
             return (
               <button
                 key={group.tab}
@@ -125,6 +129,7 @@ export function FieldDetail({
           scope={scope}
           canEdit={canEdit}
           fields={current.fields}
+          sourceLabel={sourceLabel}
           onCommit={onCommit}
           onClearOverride={onClearOverride}
           onUndoDraft={onUndoDraft}
@@ -149,106 +154,17 @@ export function FieldDetail({
 
 const TEETH_TAB = "Teeth"
 
-/** Teeth-based pricing is one tab: the per-tooth amounts and the per-count tiers belong together. */
-function mergeTeethGroups(groups: ReturnType<typeof groupFieldsByTab>): ReturnType<typeof groupFieldsByTab> {
+/**
+ * Teeth-based pricing is one tab: the per-tooth amounts and the per-count tiers belong together. A product priced
+ * per tooth keeps the tab even when no box applies (a pending switch to custom prices with no ranges yet), because
+ * the method radios and the range editor live there (RXN-178).
+ */
+function mergeTeethGroups(groups: ReturnType<typeof groupFieldsByTab>, teethBased = false): ReturnType<typeof groupFieldsByTab> {
   const teeth = groups.find((g) => g.tab === "Teeth")
   const tiers = groups.find((g) => g.tab === "Tiers")
-  if (!tiers) return groups
+  if (!tiers) return teeth || !teethBased ? groups : [...groups, { tab: TEETH_TAB, fields: [] }]
   if (!teeth) return groups.map((g) => (g.tab === "Tiers" ? { ...g, tab: TEETH_TAB } : g))
   return groups.filter((g) => g !== tiers).map((g) => (g === teeth ? { ...g, fields: [...g.fields, ...tiers.fields] } : g))
-}
-
-const STRATEGIES = [
-  ["same_per_tooth", "Same price per tooth"],
-  ["first_tooth_more", "First tooth costs more"],
-  ["custom_per_count", "Custom price for each count"],
-] as const
-
-/** "1 tooth", "2-3 teeth", "4+ teeth" from the tier key's last segment (`2-3`, `4-n`). */
-function tierLabel(fieldKey: string): string {
-  const range = fieldKey.split(":").pop() ?? ""
-  const [min, max] = range.split("-")
-  if (!min) return fieldKey
-  if (max === "n") return `${min}+ teeth`
-  if (!max || min === max) return min === "1" ? "1 tooth" : `${min} teeth`
-  return `${min}-${max} teeth`
-}
-
-function chargeRuleLabel(field: PmField, recordName: string): string {
-  const type = field.field_key.split(":")[0]
-  if (type === "teeth_per_tooth") return "Price per tooth"
-  if (type === "teeth_first") return "First tooth"
-  if (type === "teeth_addl") return "Each additional tooth"
-  if (type === "teeth_tier") {
-    // Tiers can be for a stage or grade: keep that part of the label, then the tooth count.
-    const extra = field.label.split(" · ").slice(1).filter((p) => p !== recordName && !/^\d+(-\d+)?$/.test(p) && !/^\d+\+?$/.test(p))
-    return [tierLabel(field.field_key), ...extra.slice(0, 2)].join(" · ")
-  }
-  return field.label
-}
-
-interface TeethPricingPanelProps {
-  row: PmRow
-  scope: PmScope
-  canEdit: boolean
-  fields: PmField[]
-  onCommit: (field: PmField, raw: string) => PriceInputError | null
-  onClearOverride: (field: PmField) => void
-  onUndoDraft: (field: PmField) => void
-}
-
-/** Same layout as the Product Management editor: the pricing method on top (set there), then Charge rule / Price. */
-function TeethPricingPanel({ row, scope, canEdit, fields, onCommit, onClearOverride, onUndoDraft }: TeethPricingPanelProps) {
-  const { t } = useTranslation()
-  const sourceLabel = useSourceLabel()
-  const strategy = row.record.teeth_strategy ?? null
-  const showSource = scope.type !== "lab"
-  const recordId = row.record.id
-  return (
-    <section data-testid={`pm-detail-table-${recordId}`} className="overflow-hidden rounded-md border border-gray-200 bg-white">
-      <div role="radiogroup" aria-label={t("pricingManager.teeth.method", "Teeth pricing method")} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-gray-200 px-4 py-3">
-        {STRATEGIES.map(([id, label]) => (
-          <label key={id} className={cn("inline-flex items-center gap-2 text-base", strategy === id ? "font-medium text-gray-900" : "text-gray-500")}>
-            <input type="radio" name={`teeth-method-${recordId}`} checked={strategy === id} readOnly disabled className="h-4 w-4 accent-[#1162a8]" />
-            {t(`pricingManager.teeth.${id}`, label)}
-          </label>
-        ))}
-        <span className="text-base text-gray-500">{t("pricingManager.teeth.setInPm", "The method is set in Product Management.")}</span>
-      </div>
-      <table className="w-full text-base">
-        <thead>
-          <tr className="border-b border-gray-200 bg-[#F2F2F2] text-left text-gray-900">
-            <th className="px-4 py-3 font-semibold">{t("pricingManager.teeth.chargeRule", "Charge rule")}</th>
-            <th className="px-2 py-2 font-semibold">{t("pricingManager.detail.price", "Price")}</th>
-            {showSource ? <th className="px-2 py-2 font-semibold">{t("pricingManager.table.source", "Source")}</th> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {fields.map((field) => (
-            <tr key={field.field_key} data-testid={`pm-field-row-${field.field_key}`} className="border-b border-[#EDEEF0] last:border-0 hover:bg-[#EAF3FB]">
-              <td className="px-4 py-2 text-base text-gray-900">{chargeRuleLabel(field, row.record.name)}</td>
-              <td className="px-2 py-2">
-                <PriceInput
-                  field={field}
-                  scope={scope}
-                  canEdit={canEdit}
-                  label={`${row.record.name} · ${field.label}`}
-                  onCommit={onCommit}
-                  onClearOverride={onClearOverride}
-                  onUndoDraft={onUndoDraft}
-                />
-              </td>
-              {showSource ? (
-                <td className="px-2 py-2 text-gray-800" data-testid={`pm-field-source-${field.field_key}`}>
-                  {sourceLabel(field.source)}
-                </td>
-              ) : null}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  )
 }
 
 const ABUTMENT_TABS = ["Platform pricing", "Abutment add-ons"] as const

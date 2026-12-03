@@ -42,6 +42,7 @@ import type {
   PmDraftEntryInput,
   PmDraftEntryKey,
   PmDraftOverlay,
+  PmRepeatMode,
   PmScopesQuery,
   PmSectionId,
   PmSectionQuery,
@@ -102,7 +103,8 @@ function overlayFor(entry: PmDraftEntryInput): PmDraftOverlay {
   return {
     op: entry.op,
     value: entry.op === "set" ? (entry.value ?? null) : null,
-    mode: entry.mode ?? null,
+    // A method entry (RXN-178) overlays no price box; its mode is a teeth strategy, not a repeat mode.
+    mode: entry.kind === "method" ? null : ((entry.mode as PmRepeatMode | null | undefined) ?? null),
     flag: entry.flag ?? null,
   }
 }

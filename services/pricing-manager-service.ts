@@ -18,6 +18,7 @@ import type {
   PmChangeLog,
   PmChangeLogQuery,
   PmLocateResult,
+  PmMethodIncomplete,
   PmPagination,
   PmPublishRequest,
   PmDraftEntryInput,
@@ -64,6 +65,16 @@ export function isPricingManagerForbidden(error: unknown): boolean {
 
 export function isDraftConflict(error: unknown): boolean {
   return error instanceof PricingManagerApiError && error.status === 409 && error.code === "draft_conflict"
+}
+
+/**
+ * RXN-178: publish refused because a new teeth pricing method is not priced yet (422 `teeth_method_incomplete`).
+ * Returns the top-level `incomplete` list, or null for any other error. The draft is kept.
+ */
+export function teethMethodIncomplete(error: unknown): PmMethodIncomplete[] | null {
+  if (!(error instanceof PricingManagerApiError) || error.code !== "teeth_method_incomplete") return null
+  const list = (error.body as { incomplete?: unknown } | null)?.incomplete
+  return Array.isArray(list) ? (list as PmMethodIncomplete[]) : []
 }
 
 function toApiError(error: unknown): PricingManagerApiError {
