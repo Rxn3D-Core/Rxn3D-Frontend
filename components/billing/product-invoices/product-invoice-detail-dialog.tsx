@@ -6,7 +6,7 @@ import { toZonedWallDate } from "@/lib/timezone/index"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Check, Download, Loader2, Pencil, RefreshCw, Trash2, X } from "lucide-react"
+import { Check, Download, Loader2, Pencil, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -26,7 +26,6 @@ import { useToast } from "@/hooks/use-toast"
 import { openBlobInNewTab } from "@/lib/open-pdf-from-base64"
 import {
   formatMoney,
-  isProductInvoiceDeletable,
   isProductInvoiceEditable,
   orderSections,
   PRODUCT_INVOICE_STATUSES,
@@ -34,7 +33,6 @@ import {
 } from "@/lib/product-invoicing"
 import {
   productInvoiceErrorMessage,
-  useDeleteProductInvoiceMutation,
   useDownloadProductInvoicePdfMutation,
   useGetProductInvoiceQuery,
   useRegenerateProductInvoiceMutation,
@@ -70,18 +68,16 @@ export function ProductInvoiceDetailDialog({ invoiceId, canManage, onClose }: Pr
   })
   const [updateStatus, statusState] = useUpdateProductInvoiceStatusMutation()
   const [regenerate, regenerateState] = useRegenerateProductInvoiceMutation()
-  const [deleteInvoice, deleteState] = useDeleteProductInvoiceMutation()
   const [downloadPdf, pdfState] = useDownloadProductInvoicePdfMutation()
   const [statusDraft, setStatusDraft] = useState<string>("")
-  const [confirm, setConfirm] = useState<"regenerate" | "delete" | null>(null)
+  const [confirm, setConfirm] = useState<"regenerate" | null>(null)
 
   useEffect(() => {
     setStatusDraft(invoice?.status ?? "")
   }, [invoice?.status])
 
   const editable = !!invoice && canManage && isProductInvoiceEditable(invoice)
-  const deletable = !!invoice && canManage && isProductInvoiceDeletable(invoice)
-  const busy = statusState.isLoading || regenerateState.isLoading || deleteState.isLoading
+  const busy = statusState.isLoading || regenerateState.isLoading
 
   const fail = (error: unknown, fallbackKey: string) =>
     toast({ title: t(fallbackKey), description: productInvoiceErrorMessage(error, ""), variant: "destructive" })
@@ -99,19 +95,12 @@ export function ProductInvoiceDetailDialog({ invoiceId, canManage, onClose }: Pr
 
   const handleConfirm = async () => {
     if (!invoice || !confirm) return
-    const action = confirm
     setConfirm(null)
     try {
-      if (action === "regenerate") {
-        await regenerate(invoice.id).unwrap()
-        toast({ title: t("productInvoicing.detail.regenerated") })
-      } else {
-        await deleteInvoice(invoice.id).unwrap()
-        toast({ title: t("productInvoicing.detail.deleted") })
-        onClose()
-      }
+      await regenerate(invoice.id).unwrap()
+      toast({ title: t("productInvoicing.detail.regenerated") })
     } catch (error) {
-      fail(error, action === "regenerate" ? "productInvoicing.detail.regenerateFailed" : "productInvoicing.detail.deleteFailed")
+      fail(error, "productInvoicing.detail.regenerateFailed")
     }
   }
 
@@ -243,18 +232,6 @@ export function ProductInvoiceDetailDialog({ invoiceId, canManage, onClose }: Pr
               {t("productInvoicing.common.close")}
             </Button>
             <div className="flex flex-col gap-2 sm:flex-row">
-              {deletable && (
-                <Button
-                  variant="outline"
-                  className="border-[#CF0202] text-[#CF0202] hover:bg-red-50"
-                  onClick={() => setConfirm("delete")}
-                  disabled={busy}
-                  data-testid="product-invoice-detail-delete"
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  {t("productInvoicing.detail.delete")}
-                </Button>
-              )}
               {editable && (
                 <Button
                   variant="outline"
@@ -279,12 +256,10 @@ export function ProductInvoiceDetailDialog({ invoiceId, canManage, onClose }: Pr
         <AlertDialogContent data-testid="product-invoice-confirm">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm === "delete" ? t("productInvoicing.detail.deleteConfirmTitle") : t("productInvoicing.detail.regenerateConfirmTitle")}
+              {t("productInvoicing.detail.regenerateConfirmTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm === "delete"
-                ? t("productInvoicing.detail.deleteConfirmBody")
-                : readPriceLock(invoice).locked
+              {readPriceLock(invoice).locked
                   ? t("priceLock.regenerateBody", "The lines are rebuilt from the slip. The prices locked on this invoice stay as they are: price changes made since do not apply. The invoice number stays the same.")
                   : t("productInvoicing.detail.regenerateConfirmBody")}
             </AlertDialogDescription>
@@ -292,7 +267,7 @@ export function ProductInvoiceDetailDialog({ invoiceId, canManage, onClose }: Pr
           <AlertDialogFooter>
             <AlertDialogCancel>{t("productInvoicing.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void handleConfirm()} data-testid="product-invoice-confirm-action">
-              {confirm === "delete" ? t("productInvoicing.detail.delete") : t("productInvoicing.detail.regenerate")}
+              {t("productInvoicing.detail.regenerate")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
