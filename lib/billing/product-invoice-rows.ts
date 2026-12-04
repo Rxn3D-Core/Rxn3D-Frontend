@@ -217,7 +217,17 @@ export function productInvoiceToRows(item: ProductInvoiceListItem): ProductCharg
 }
 
 /** Date presets for the product list (`date_from` / `date_to` on `finalized_at`), as YYYY-MM-DD. */
-export type ProductInvoiceDatePreset = "all" | "today" | "this_week" | "this_month" | "last_month" | "this_year"
+export type ProductInvoiceDatePreset =
+  | "all"
+  | "today"
+  | "yesterday"
+  | "this_week"
+  | "last_week"
+  | "this_month"
+  | "last_month"
+  | "this_year"
+  | "last_year"
+  | "custom"
 
 /** "Today" and the other presets are on the viewer's (selected profile) calendar (RXN-123). */
 export function productInvoiceDateRange(
@@ -230,10 +240,24 @@ export function productInvoiceDateRange(
   switch (preset) {
     case "today":
       return { date_from: ymd(today), date_to: ymd(today) }
+    case "yesterday": {
+      const y = new Date(today)
+      y.setDate(today.getDate() - 1)
+      return { date_from: ymd(y), date_to: ymd(y) }
+    }
     case "this_week": {
       const start = new Date(today)
       start.setDate(today.getDate() - ((today.getDay() + 6) % 7)) // Monday
       return { date_from: ymd(start), date_to: ymd(today) }
+    }
+    case "last_week": {
+      const thisMonday = new Date(today)
+      thisMonday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+      const start = new Date(thisMonday)
+      start.setDate(thisMonday.getDate() - 7)
+      const end = new Date(thisMonday)
+      end.setDate(thisMonday.getDate() - 1)
+      return { date_from: ymd(start), date_to: ymd(end) }
     }
     case "this_month":
       return { date_from: ymd(new Date(today.getFullYear(), today.getMonth(), 1)), date_to: ymd(today) }
@@ -244,7 +268,9 @@ export function productInvoiceDateRange(
       }
     case "this_year":
       return { date_from: ymd(new Date(today.getFullYear(), 0, 1)), date_to: ymd(today) }
-    default:
+    case "last_year":
+      return { date_from: ymd(new Date(today.getFullYear() - 1, 0, 1)), date_to: ymd(new Date(today.getFullYear() - 1, 11, 31)) }
+    default: // "all" and "custom" (the panel supplies its own dates)
       return {}
   }
 }
