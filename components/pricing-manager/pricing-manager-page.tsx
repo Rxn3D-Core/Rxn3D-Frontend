@@ -338,6 +338,8 @@ export function PricingManagerPage() {
                 value={category || ALL}
                 onValueChange={(v) => {
                   setCategory(v === ALL ? "" : v)
+                  // The subcategory list follows the category, so a subcategory picked earlier may no longer belong to it.
+                  setSubcategory("")
                   setPage(1)
                 }}
               >
