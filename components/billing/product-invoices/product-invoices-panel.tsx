@@ -15,7 +15,6 @@ import {
   Pencil,
   RotateCcw,
   Search,
-  Trash2,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -32,7 +31,6 @@ import {
   type ProductInvoiceDatePreset,
 } from "@/lib/billing/product-invoice-rows"
 import {
-  isProductInvoiceDeletable,
   isProductInvoiceEditable,
   PRODUCT_INVOICE_STATUSES,
   resolveStatementSelection,
@@ -42,7 +40,6 @@ import { buildVirtualSlipV2Path } from "@/lib/virtual-slip-routes"
 import { useGenerateStatementMutation } from "@/lib/redux/api/billingApi"
 import {
   productInvoiceErrorMessage,
-  useDeleteProductInvoiceMutation,
   useDownloadProductInvoicePdfMutation,
   useListProductInvoicesQuery,
   useRegenerateProductInvoiceMutation,
@@ -65,8 +62,8 @@ interface Props {
 
 /**
  * RXN-90: Charge Management list of product invoices (one per case and arch), laid out like the slip listing:
- * same columns, row tint, status badges and row actions, plus product-invoice actions (delete, line prices in the
- * invoice view). One row per product when the API sends product blocks.
+ * same columns, row tint, status badges and row actions, with product-invoice line prices in the
+ * invoice view. One row per product when the API sends product blocks.
  */
 export function ProductInvoicesPanel({ scope }: Props) {
   const { t } = useTranslation()
@@ -85,7 +82,6 @@ export function ProductInvoicesPanel({ scope }: Props) {
   const [generateStatement, generateState] = useGenerateStatementMutation()
   const [updateStatus] = useUpdateProductInvoiceStatusMutation()
   const [regenerate] = useRegenerateProductInvoiceMutation()
-  const [deleteInvoice] = useDeleteProductInvoiceMutation()
   const [downloadPdf] = useDownloadProductInvoicePdfMutation()
 
   useEffect(() => {
@@ -171,19 +167,6 @@ export function ProductInvoicesPanel({ scope }: Props) {
     })
   }
 
-  const handleDelete = (row: ProductChargeRow) => {
-    if (!window.confirm(t("productInvoicing.detail.deleteConfirmBody"))) return
-    void run(row, "delete", async () => {
-      try {
-        await deleteInvoice(row.invoiceId).unwrap()
-        toast({ title: t("productInvoicing.detail.deleted") })
-        toggleInvoice(invoicesById.get(row.invoiceId), false)
-      } catch (error) {
-        fail(error, "productInvoicing.detail.deleteFailed")
-      }
-    })
-  }
-
   /** View opens the PDF in a tab (opened synchronously so it is not blocked as a popup); download saves it. */
   const handlePdf = (row: ProductChargeRow, mode: "view" | "download") => {
     const win = mode === "view" ? window.open("", "_blank") : null
@@ -235,7 +218,6 @@ export function ProductInvoicesPanel({ scope }: Props) {
   const renderActions = (row: ProductChargeRow) => {
     const inv = invoicesById.get(row.invoiceId)
     const editable = !!inv && isLab && isProductInvoiceEditable(inv)
-    const deletable = !!inv && isLab && isProductInvoiceDeletable(inv)
     const checked = row.rawStatus.toLowerCase() === "checked"
     const canToggleCheck = isLab && !row.onStatement && (checked || row.rawStatus.toLowerCase() === "pending")
     const icon = (action: string, Icon: typeof Pencil) =>
@@ -322,19 +304,6 @@ export function ProductInvoicesPanel({ scope }: Props) {
         >
           {icon("download", Download)}
         </Button>
-        {deletable && (
-          <Button
-            variant="ghost" size="icon" type="button"
-            className="h-7 w-7 text-[#CF0202] hover:text-red-800 disabled:opacity-50"
-            disabled={!!busy}
-            title={t("productInvoicing.detail.delete")}
-            aria-label={t("productInvoicing.detail.delete")}
-            onClick={() => handleDelete(row)}
-            data-testid={`product-invoices-row-${row.invoiceId}-delete`}
-          >
-            {icon("delete", Trash2)}
-          </Button>
-        )}
       </div>
     )
   }
