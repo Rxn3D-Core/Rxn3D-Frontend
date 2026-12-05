@@ -86,6 +86,7 @@ import {
   isLabSlipUserRole,
 } from "@/lib/slip-user-role";
 import { isOfficeCustomerContext } from "@/lib/role-utils";
+import { roleOnCustomer } from "@/lib/permissions";
 import { printPortraitV4PaperSlips } from "@/lib/print-paper-slip-v4-html";
 import { printPaperSlipV6 } from "@/lib/paper-slip-v6-html";
 import { consumeSlipAutoPrint } from "@/lib/paper-slip-auto-print";
@@ -153,18 +154,26 @@ export default function VirtualSlipV2Page() {
   const [labImplantModalTargets, setLabImplantModalTargets] = useState<ImplantVM[]>([]);
   const [addStageEligible, setAddStageEligible] = useState(false);
   const [notesRefreshKey, setNotesRefreshKey] = useState(0);
-  const { user: authUser } = useAuth();
+  const { user: authUser, selectedCustomerId } = useAuth();
   const userRole = useMemo(() => {
     // Prefer the reactive auth-context value so cold-page-load works without
     // a race between our effect and auth-context writing to localStorage.
     if (authUser) {
+      // RXN-203: a user can be lab admin on one profile and doctor on another;
+      // `roles` lists every profile's role, so use the role on the active profile.
+      const activeId =
+        selectedCustomerId ??
+        (typeof window !== "undefined" ? Number(localStorage.getItem("customerId")) || null : null);
+      const profileRole =
+        activeId != null ? roleOnCustomer(authUser.customers, activeId) : null;
+      if (profileRole) return profileRole;
       const roles = Array.isArray(authUser.roles) && authUser.roles.length > 0
         ? authUser.roles
         : authUser.role ? [authUser.role] : [];
       return roles[0] ?? null;
     }
     return getStoredSlipUserRole();
-  }, [authUser]);
+  }, [authUser, selectedCustomerId]);
   const labCustomerId = useMemo(
     () => resolveLibraryCustomerId(resolveLabIdFromSlipDetails(virtualSlipDetails)),
     [virtualSlipDetails]
