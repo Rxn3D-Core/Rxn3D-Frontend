@@ -118,7 +118,7 @@ const NO_SUBCATEGORIES_VALUE = "__NO_SUBCATEGORIES__"
 const ADD_PRODUCT_MODAL_TABS: { id: string; label: string; sectionKey: string | null }[] = [
   { id: "details", label: "Product Details", sectionKey: "productDetails" },
   { id: "pricing", label: "Pricing", sectionKey: null },
-  { id: "variation", label: "Variation", sectionKey: null },
+  { id: "variation", label: "Variation", sectionKey: "variation" },
   { id: "grades", label: "Grades", sectionKey: "grades" },
   { id: "stages", label: "Stages", sectionKey: "stages" },
   { id: "impressions", label: "Impressions", sectionKey: "impressions" },
