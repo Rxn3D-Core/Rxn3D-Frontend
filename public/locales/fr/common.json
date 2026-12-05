@@ -43,6 +43,11 @@
     "loginButton": "Connexion",
     "loggingIn": "Connexion en cours..."
   },
+  "panelAccess": {
+    "title": "Aucune autorisation",
+    "body": "Vous n'avez pas l'autorisation d'accéder à cette page.",
+    "goToDashboard": "Aller au tableau de bord"
+  },
   "labProfile": {
     "title": "Gérer le profil du laboratoire",
     "labId": "ID du laboratoire",
@@ -264,10 +269,15 @@
       "transferred": "{{count}} dossiers ont été transférés."
     }
   },
-  "panelAccess": {
-    "title": "Aucune autorisation",
-    "body": "Vous n'avez pas l'autorisation d'accéder à cette page.",
-    "goToDashboard": "Aller au tableau de bord"
+  "timezone": {
+    "label": "Fuseau horaire",
+    "comingSoon": "Le choix du fuseau horaire sera bientôt disponible",
+    "savedTitle": "Fuseau horaire mis à jour",
+    "saveFailed": "Impossible de mettre à jour le fuseau horaire",
+    "search": "Rechercher un fuseau horaire",
+    "noResults": "Aucun fuseau horaire trouvé.",
+    "common": "Fuseaux horaires courants",
+    "all": "Tous les fuseaux horaires"
   },
   "planEditor": {
     "titleNew": "Nouvelle formule",
@@ -501,15 +511,5 @@
       "body": "Les modifications en attente de {{name}} seront supprimées. La formule en ligne et ses laboratoires ne sont pas concernés.",
       "confirm": "Supprimer les modifications"
     }
-  },
-  "timezone": {
-    "label": "Fuseau horaire",
-    "comingSoon": "Le choix du fuseau horaire sera bientôt disponible",
-    "savedTitle": "Fuseau horaire mis à jour",
-    "saveFailed": "Impossible de mettre à jour le fuseau horaire",
-    "search": "Rechercher un fuseau horaire",
-    "noResults": "Aucun fuseau horaire trouvé.",
-    "common": "Fuseaux horaires courants",
-    "all": "Tous les fuseaux horaires"
   }
 }
