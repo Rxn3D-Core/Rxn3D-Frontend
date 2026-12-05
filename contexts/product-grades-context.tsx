@@ -62,7 +62,7 @@ type GradesContextType = {
   groupIdFilter: string
 
   // CRUD operations
-  fetchGrades: (page?: number, perPage?: number) => Promise<void>
+  fetchGrades: (page?: number, perPage?: number, options?: { ignoreListFilters?: boolean }) => Promise<void>
   fetchGradeDetail: (id: number) => Promise<Grade | null>
   createGrade: (payload: GradePayload) => Promise<boolean> // Changed return type
   updateGrade: (id: number, payload: Partial<GradePayload>) => Promise<boolean> // Changed return type
@@ -163,7 +163,8 @@ export const GradesProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [error, successMessage])
 
   const fetchGrades = useCallback(
-    async (page = 1, perPage = 10) => {
+    async (page = 1, perPage = 10, options?: { ignoreListFilters?: boolean }) => {
+      const ignoreListFilters = options?.ignoreListFilters === true
       if (!authToken) {
         setError("Authentication token not found. Please log in.")
         setGrades([])
@@ -180,13 +181,13 @@ export const GradesProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           page: page.toString(),
           lang: currentLanguage,
         })
-        if (searchQuery) params.append("q", searchQuery)
-        if (statusFilter) params.append("status", statusFilter)
-        if (groupIdFilter) params.append("group_id", groupIdFilter)
+        if (searchQuery && !ignoreListFilters) params.append("q", searchQuery)
+        if (statusFilter && !ignoreListFilters) params.append("status", statusFilter)
+        if (groupIdFilter && !ignoreListFilters) params.append("group_id", groupIdFilter)
         
         // Valid order_by values per LIBRARY_API_SORTING_REFERENCE: grade_name/name, code, sequence, status, created_at
         const validOrderByValues = ["created_at", "name", "code", "sequence", "status", "grade_name"]
-        if (sortColumn && sortDirection && validOrderByValues.includes(sortColumn)) {
+        if (!ignoreListFilters && sortColumn && sortDirection && validOrderByValues.includes(sortColumn)) {
           params.append("order_by", sortColumn)
           params.append("sort_by", sortDirection)
         } else {

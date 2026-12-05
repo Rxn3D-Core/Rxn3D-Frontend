@@ -299,7 +299,7 @@ export function LinkProductsModal({ isOpen, onClose, entityType = "stage", conte
   // Fetch grades when modal opens
   useEffect(() => {
     if (isOpen && entityType === "stage") {
-      fetchGrades(1, 100) // Fetch all grades (assuming max 100)
+      fetchGrades(1, 100, { ignoreListFilters: true }) // Fetch all grades (assuming max 100)
     }
   }, [isOpen, entityType, fetchGrades])
 

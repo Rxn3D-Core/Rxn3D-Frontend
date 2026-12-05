@@ -103,7 +103,7 @@ type TeethShadesContextType = {
   statusFilter: string
 
   // CRUD operations
-  fetchTeethShadeBrands: (page?: number, perPage?: number) => Promise<void>
+  fetchTeethShadeBrands: (page?: number, perPage?: number, options?: { ignoreListFilters?: boolean }) => Promise<void>
   fetchTeethShadeGroups: () => Promise<void>
   createTeethShadeBrand: (payload: TeethShadeBrandPayload) => Promise<boolean>
   updateTeethShadeBrand: (id: number, payload: Partial<TeethShadeBrandPayload>) => Promise<boolean>
@@ -206,7 +206,9 @@ export const TeethShadesProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [error, successMessage])
 
   const fetchTeethShadeBrands = useCallback(
-    async (page?: number, perPage?: number) => {
+    async (page?: number, perPage?: number, options?: { ignoreListFilters?: boolean }) => {
+      // Product forms pass ignoreListFilters so the listing page's search/status/sort never narrows their shade list.
+      const ignoreListFilters = options?.ignoreListFilters === true
       setIsLoading(true)
       setError(null)
 
@@ -234,15 +236,15 @@ export const TeethShadesProvider: React.FC<{ children: React.ReactNode }> = ({ c
           params.append("page", page.toString())
         }
 
-        if (searchQuery) {
+        if (searchQuery && !ignoreListFilters) {
           params.append("q", searchQuery)
         }
 
-        if (statusFilter) {
+        if (statusFilter && !ignoreListFilters) {
           params.append("status", statusFilter)
         }
 
-        if (sortColumn && sortDirection) {
+        if (sortColumn && sortDirection && !ignoreListFilters) {
           params.append("order_by", sortColumn)
           params.append("sort_by", sortDirection)
         } else {

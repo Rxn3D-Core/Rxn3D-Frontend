@@ -807,11 +807,11 @@ export function AddProductModal({
   const refreshLibraryList = useCallback(
     (kind: ProductCustomItemKind) => {
       const loaders: Record<ProductCustomItemKind, () => unknown> = {
-        grades: () => fetchGrades(1, PRODUCT_LIBRARY_PAGE_SIZE),
-        impressions: () => fetchImpressions(1, PRODUCT_LIBRARY_PAGE_SIZE),
+        grades: () => fetchGrades(1, PRODUCT_LIBRARY_PAGE_SIZE, { ignoreListFilters: true }),
+        impressions: () => fetchImpressions(1, PRODUCT_LIBRARY_PAGE_SIZE, { ignoreListFilters: true }),
         gumShade: () => fetchGumShadeBrands(1, PRODUCT_LIBRARY_PAGE_SIZE),
-        teethShade: () => fetchTeethShadeBrands(1, PRODUCT_LIBRARY_PAGE_SIZE),
-        material: () => fetchMaterials(1, PRODUCT_LIBRARY_PAGE_SIZE),
+        teethShade: () => fetchTeethShadeBrands(1, PRODUCT_LIBRARY_PAGE_SIZE, { ignoreListFilters: true }),
+        material: () => fetchMaterials(1, PRODUCT_LIBRARY_PAGE_SIZE, { ignoreListFilters: true }),
         addOns: () => fetchAllAddOns(),
       }
       void loaders[kind]()
@@ -828,7 +828,7 @@ export function AddProductModal({
   const fetchData = useCallback(() => {
     fetchParentDropdownCategories()
     refreshLibraryList("grades")
-    fetchStages()
+    fetchStages(undefined, undefined, { ignoreListFilters: true })
     refreshLibraryList("impressions")
     refreshLibraryList("gumShade")
     refreshLibraryList("teethShade")
