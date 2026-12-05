@@ -62,7 +62,7 @@ type MaterialsContextType = {
   filterStatus: string
 
   // CRUD operations
-  fetchMaterials: (page?: number, perPage?: number) => Promise<void>
+  fetchMaterials: (page?: number, perPage?: number, options?: { ignoreListFilters?: boolean }) => Promise<void>
   createMaterial: (payload: MaterialPayload) => Promise<void>
   updateMaterial: (id: number, payload: Partial<MaterialPayload>) => Promise<boolean>
   deleteMaterial: (id: number) => Promise<void>
@@ -165,7 +165,8 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }
 
   const fetchMaterials = useCallback(
-    async (page = 1, perPage = 10) => {
+    async (page = 1, perPage = 10, options?: { ignoreListFilters?: boolean }) => {
+      const ignoreListFilters = options?.ignoreListFilters === true
       setIsLoading(true)
       setError(null)
 
@@ -182,20 +183,20 @@ export const MaterialsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
 
         // Add search query parameter
-        if (searchQuery) {
+        if (searchQuery && !ignoreListFilters) {
           params.append("q", searchQuery)
         }
 
         // Add filterName and filterStatus to params if set
-        if (filterName) {
+        if (filterName && !ignoreListFilters) {
           params.append("name", filterName)
         }
-        if (filterStatus) {
+        if (filterStatus && !ignoreListFilters) {
           params.append("status", filterStatus)
         }
 
         // Add sorting parameters
-        if (sortColumn && sortDirection) {
+        if (sortColumn && sortDirection && !ignoreListFilters) {
           params.append("order_by", sortColumn)
           params.append("sort_by", sortDirection)
         } else {

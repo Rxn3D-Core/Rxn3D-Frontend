@@ -131,7 +131,7 @@ type StagesContextType = {
   selectedItems: number[]
   statusFilter: "Active" | "Inactive" | ""
 
-  fetchStages: (page?: number, perPage?: number) => Promise<void>
+  fetchStages: (page?: number, perPage?: number, options?: { ignoreListFilters?: boolean }) => Promise<void>
   createStage: (payload: StagePayload) => Promise<boolean>
   updateStage: (id: number, payload: Partial<StagePayload>) => Promise<boolean>
   deleteStage: (id: number) => Promise<boolean>
@@ -241,7 +241,8 @@ export const StagesProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [])
 
   const fetchStages = useCallback(
-    async (page?: number, perPage?: number) => {
+    async (page?: number, perPage?: number, options?: { ignoreListFilters?: boolean }) => {
+      const ignoreListFilters = options?.ignoreListFilters === true
       if (!authToken) {
         setError("Authentication required to fetch stages.")
         setStages([])
@@ -260,9 +261,9 @@ export const StagesProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const params = new URLSearchParams()
       if (page != null) params.append("page", page.toString())
       if (perPage != null) params.append("per_page", perPage.toString())
-      if (searchQuery) params.append("q", searchQuery)
-      if (statusFilter) params.append("status", statusFilter)
-      if (sortColumn && sortDirection) {
+      if (searchQuery && !ignoreListFilters) params.append("q", searchQuery)
+      if (statusFilter && !ignoreListFilters) params.append("status", statusFilter)
+      if (sortColumn && sortDirection && !ignoreListFilters) {
         params.append("order_by", sortColumn as string)
         params.append("sort_by", sortDirection)
       }
