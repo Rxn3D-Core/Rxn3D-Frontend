@@ -6,6 +6,7 @@ import { AlertCircle, Info, Plus, PlusCircle, Trash2 } from "lucide-react"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { generateCodeFromName, cn } from "@/lib/utils"
+import { withCacheBuster } from "@/lib/image-url"
 import { productHasAnyJawPhotoUrls } from "@/lib/library-product-api-mapping"
 import { ValidationError } from "@/components/ui/validation-error"
 import {
@@ -407,7 +408,7 @@ function JawPhotoUpload({ label, jawType, value, onChange, errorMessage }: JawPh
       <div className={boxClass} onClick={handleClick}>
         {value ? (
           <img
-            src={value && value.startsWith("http") ? `${value}${value.includes("?") ? "&" : "?"}t=${new Date().getTime()}` : value || ""}
+            src={withCacheBuster(value)}
             alt={label}
             className="max-h-full max-w-full object-contain rounded-lg p-1"
           />
@@ -766,10 +767,8 @@ export function ProductDetailsSection({
       setImagePreview(currentImageBase64)
     } else if (editingProduct?.image_url) {
       const url = editingProduct.image_url
-      // Add cache buster if it's a URL
-      const buster = `t=${new Date().getTime()}`
-      const finalUrl = url.includes("?") ? `${url}&${buster}` : `${url}?${buster}`
-      setImagePreview(finalUrl)
+      // Cache buster only for plain URLs; presigned S3 URLs must stay untouched (RXN-200)
+      setImagePreview(withCacheBuster(url))
     } else {
       setImagePreview(null)
     }
