@@ -58,7 +58,7 @@ type ImpressionsContextType = {
   selectedItems: number[]
 
   // CRUD operations
-  fetchImpressions: (page?: number, perPage?: number) => Promise<void>
+  fetchImpressions: (page?: number, perPage?: number, options?: { ignoreListFilters?: boolean }) => Promise<void>
   /** GET /library/impressions/{id} — full row for edit forms (list responses may omit fields). */
   getImpressionDetail: (id: number) => Promise<Impression | null>
   createImpression: (payload: ImpressionPayload) => Promise<void>
@@ -145,7 +145,8 @@ export const ImpressionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }
 
   const fetchImpressions = useCallback(
-    async (page = 1, perPage = 10) => {
+    async (page = 1, perPage = 10, options?: { ignoreListFilters?: boolean }) => {
+      const ignoreListFilters = options?.ignoreListFilters === true
       setIsLoading(true)
       setError(null)
 
@@ -163,12 +164,12 @@ export const ImpressionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
 
         // Add search query parameter
-        if (searchQuery) {
+        if (searchQuery && !ignoreListFilters) {
           params.append("q", searchQuery)
         }
 
         // Add sorting parameters
-        if (sortColumn && sortDirection) {
+        if (sortColumn && sortDirection && !ignoreListFilters) {
           params.append("order_by", sortColumn)
           params.append("sort_by", sortDirection)
         } else {
