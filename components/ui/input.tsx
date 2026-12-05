@@ -37,6 +37,22 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
     ref
   ) => {
     const [isFocused, setIsFocused] = React.useState(false)
+    const innerRef = React.useRef<HTMLInputElement | null>(null)
+    const setRefs = React.useCallback(
+      (node: HTMLInputElement | null) => {
+        innerRef.current = node
+        if (typeof ref === "function") ref(node)
+        else if (ref) (ref as React.MutableRefObject<HTMLInputElement | null>).current = node
+      },
+      [ref]
+    )
+    // Clicking anywhere in the bordered box (padding, label, empty space) focuses the input,
+    // except on the input itself or on buttons such as the password reveal toggle.
+    const focusInput = (e: React.MouseEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement
+      if (target === innerRef.current || target.closest("button, a")) return
+      innerRef.current?.focus()
+    }
     const [isRevealed, setIsRevealed] = React.useState(false)
     const hasValue = value !== undefined && value !== null && value !== ""
 
@@ -134,17 +150,18 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <div
           style={{ borderColor: getBorderColorValue() }}
           className={cn(
-            "flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border-[1.5px] bg-white px-4 py-2",
+            "flex h-10 w-full min-w-0 cursor-text items-center gap-2 rounded-lg border-[1.5px] bg-white px-4 py-2",
             "transition-all duration-200 ease-out",
             getRingEffect(),
             !disabled && !isFocused && "hover:shadow-[0_0_8px_rgba(17,98,168,0.2)]",
             (disabled || validationState === "disabled") && "opacity-40 cursor-not-allowed bg-gray-50",
             className
           )}
+          onClick={focusInput}
         >
           <input
             type={effectiveType}
-            ref={ref}
+            ref={setRefs}
             value={value}
             disabled={disabled || validationState === "disabled"}
             className="min-w-0 flex-1 bg-transparent text-base outline-none disabled:cursor-not-allowed"
@@ -174,10 +191,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             (disabled || validationState === "disabled") && "cursor-not-allowed bg-gray-50 opacity-40",
             className
           )}
-          onClick={() => {
-            const input = document.getElementById(props.id || "")
-            input?.focus()
-          }}
+          onClick={focusInput}
         >
           <label
             htmlFor={props.id}
@@ -192,7 +206,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           <div className="flex items-center gap-2 min-w-0 w-full">
             <input
               type={effectiveType}
-              ref={ref}
+              ref={setRefs}
               value={value}
               disabled={disabled || validationState === "disabled"}
               className="text-[14px] font-normal text-[#000000] bg-transparent outline-none leading-tight min-w-0 flex-1 truncate"
