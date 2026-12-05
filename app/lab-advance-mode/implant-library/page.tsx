@@ -14,6 +14,8 @@ import { useToast } from "@/hooks/use-toast"
 import { useDebounce } from "@/lib/performance-utils"
 import { LoadingDots } from "@/components/ui/loading-dots"
 import { TableNameWithImage } from "@/components/product-management/table-image-preview"
+import { ManagePriceButton } from "@/components/pricing-manager/manage-price-button"
+import { useOpenRecordFromUrl } from "@/hooks/use-open-record-from-url"
 
 export default function ImplantLibraryPage() {
   const { t } = useTranslation()
@@ -123,10 +125,12 @@ export default function ImplantLibraryPage() {
   const totalPages = data?.last_page || 1
   const totalEntries = data?.total || 0
 
+  useOpenRecordFromUrl({ open: (item) => handleEdit(item.id) as never })
+
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
       {/* Page Title */}
-      <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-200 bg-gray-50/50">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-[#1162a8] rounded-lg">
             <Settings2 className="h-5 w-5 text-white" />
@@ -140,6 +144,18 @@ export default function ImplantLibraryPage() {
             </p>
           </div>
         </div>
+            <Button
+              onClick={() => {
+                setIsCopyingImplant(false)
+                setEditingImplantId(null)
+                setIsAddImplantModalOpen(true)
+              }}
+              className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              {t("advanceMode.implantLibrary.addImplants", "Add Implants")}
+            </Button>
+        <ManagePriceButton section="implants" />
       </div>
 
       {/* Header Section */}
@@ -166,17 +182,6 @@ export default function ImplantLibraryPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 items-center">
-            <Button
-              onClick={() => {
-                setIsCopyingImplant(false)
-                setEditingImplantId(null)
-                setIsAddImplantModalOpen(true)
-              }}
-              className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t("advanceMode.implantLibrary.addImplants", "Add Implants")}
-            </Button>
             <Button
               onClick={() => setIsLinkImplantModalOpen(true)}
               className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"

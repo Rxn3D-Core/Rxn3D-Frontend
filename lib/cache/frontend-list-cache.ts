@@ -41,6 +41,8 @@ export const TRANSACTIONAL_QUERY_KEY_PREFIXES = [
   "product-impressions",
   "slip-activity-events",
   "billing-config",
+  // RXN-162: Pricing Manager sections and the server draft are never persisted locally.
+  "pricing-manager",
 ] as const
 
 let appQueryClient: QueryClient | null = null

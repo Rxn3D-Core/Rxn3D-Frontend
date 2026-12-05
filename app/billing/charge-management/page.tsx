@@ -29,20 +29,19 @@ import {
   Printer,
   Pencil,
   RotateCcw,
+  Lock,
   Mail,
   X,
   ExternalLink,
   FileText,
   Check,
-  ArrowUp,
-  ArrowDown,
-  ArrowUpDown,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Calendar } from "@/components/ui/calendar"
+import { ChargeSortableHeader } from "@/components/billing/charge-sortable-header"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
@@ -120,6 +119,7 @@ import {
 import { StatementEmailRichTextEditor } from "@/components/statement-email-rich-text-editor"
 import { addDays, format } from "date-fns"
 import { zonedNow } from "@/lib/timezone/index"
+import { readPriceLock } from "@/lib/pricing-manager/price-lock"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 import { useStatementSettings } from "@/hooks/use-statement-settings"
 import { defaultDueDays } from "@/lib/statement-settings"
@@ -173,6 +173,9 @@ type ChargeRow = {
   gross: string
   dueDate: string
   status: string
+  /** RXN-162: the invoice keeps its price (read only). */
+  priceLocked?: boolean
+  pricedAt?: string | null
 }
 
 type StatementOfficeGroup = {
@@ -355,48 +358,12 @@ function resolveAdvancedDateRangeValue(preset: string): AdvancedBillingSearchBod
   }
 }
 
-function ChargeSortableHeader({
-  label,
-  sortKey,
-  activeKey,
-  direction,
-  onSort,
-  title,
-}: {
-  label: string
-  sortKey: ChargeManagementSortBy
-  activeKey: ChargeManagementSortBy
-  direction: ChargeManagementSortDirection
-  onSort: (key: ChargeManagementSortBy) => void
-  title?: string
-}) {
-  const isActive = activeKey === sortKey
-  return (
-    <TableHead
-      className="h-9 px-1.5 py-2 text-center text-[11px] font-semibold text-gray-700 whitespace-nowrap"
-      title={title}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className="inline-flex w-full items-center justify-center gap-1 hover:text-[#1162a8]"
-      >
-        {label}
-        {isActive ? (
-          direction === "asc" ? (
-            <ArrowUp className="h-3 w-3" />
-          ) : (
-            <ArrowDown className="h-3 w-3" />
-          )
-        ) : (
-          <ArrowUpDown className="h-3 w-3 opacity-40" />
-        )}
-      </button>
-    </TableHead>
-  )
+function billingInvoiceToRows(inv: BillingInvoice): ChargeRow[] {
+  const lock = readPriceLock(inv)
+  return billingInvoiceToRowsBase(inv).map((row) => ({ ...row, priceLocked: lock.locked, pricedAt: lock.pricedAt }))
 }
 
-function billingInvoiceToRows(inv: BillingInvoice): ChargeRow[] {
+function billingInvoiceToRowsBase(inv: BillingInvoice): ChargeRow[] {
   const patient = inv.slip?.case?.patient_name ?? "—"
   const officeName = inv.office?.name
   const officeNameLabel = officeName?.trim() || "—"
@@ -1633,7 +1600,9 @@ export default function ChargeManagementPage() {
       return
     }
     const ok = window.confirm(
-      "Regenerate this invoice from the slip? The current invoice will be replaced with a new number and recalculated totals. Manual pricing edits will not be kept.",
+      charge.priceLocked
+        ? "Regenerate this invoice from the slip? The prices locked on this invoice stay as they are: price changes made since do not apply. Manual pricing edits will not be kept."
+        : "Regenerate this invoice from the slip? The current invoice will be replaced with a new number and recalculated totals. Manual pricing edits will not be kept.",
     )
     if (!ok) return
     setRegeneratingSlipId(charge.slipId)
@@ -2628,6 +2597,17 @@ export default function ChargeManagementPage() {
                             <Check className="h-3.5 w-3.5" />
                           )}
                         </Button>
+                        {charge.priceLocked ? (
+                          <span
+                            className="inline-flex h-7 w-7 items-center justify-center text-[#0B4A82]"
+                            role="img"
+                            aria-label={t("priceLock.label", "Price locked")}
+                            title={t("priceLock.rowTitle", "Price locked. Price changes made later do not change this invoice.")}
+                            data-testid={`charge-row-${charge.billingInvoiceId}-price-lock`}
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                          </span>
+                        ) : null}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -2637,9 +2617,13 @@ export default function ChargeManagementPage() {
                             !charge.slipId ||
                             (regenerateInvoiceLoading && regeneratingSlipId === charge.slipId)
                           }
-                          title={t("chargeManagement.regenerateInvoice", {
-                            defaultValue: "Regenerate invoice from slip",
-                          })}
+                          title={
+                            charge.priceLocked
+                              ? t("priceLock.regenerateTitle", "Regenerate (keeps the locked prices)")
+                              : t("chargeManagement.regenerateInvoice", {
+                                  defaultValue: "Regenerate invoice from slip",
+                                })
+                          }
                           onClick={() => void handleRegenerateInvoice(charge)}
                         >
                           {regenerateInvoiceLoading && regeneratingSlipId === charge.slipId ? (

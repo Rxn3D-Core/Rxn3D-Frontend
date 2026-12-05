@@ -149,6 +149,7 @@ function buildSectionsStateFromProduct(editingProduct: any) {
 
 const LAB_PRODUCT_TABS: { id: string; label: string; sectionKey: string | null }[] = [
   { id: "details", label: "Product Details", sectionKey: "productDetails" },
+  { id: "pricing", label: "Pricing", sectionKey: null },
   { id: "variation", label: "Variation", sectionKey: "variation" },
   { id: "grades", label: "Grades", sectionKey: "grades" },
   { id: "stages", label: "Stages", sectionKey: "stages" },
@@ -440,12 +441,14 @@ export function AddLabProductModal({
   const getRequiredFieldsForStep = (stepId: string, isSingleStage?: string): (keyof ProductCreateForm)[] => {
     switch (stepId) {
       case "details":
-        const baseFields: (keyof ProductCreateForm)[] = ["name", "code", "subcategory_id", "base_price"]
+        const baseFields: (keyof ProductCreateForm)[] = ["name", "code", "subcategory_id"]
         // If is_single_stage is "Yes", also require min_days_to_process and max_days_to_process
         if (isSingleStage === "Yes") {
           return [...baseFields, "min_days_to_process", "max_days_to_process"]
         }
         return baseFields
+      case "pricing":
+        return ["base_price"]
       default:
         return []
     }
@@ -2539,7 +2542,8 @@ export function AddLabProductModal({
   // Map tab IDs to their corresponding form fields
   const getSectionFields = (tabId: string): string[] => {
     const fieldMap: Record<string, string[]> = {
-      details: ["name", "code", "subcategory_id", "base_price", "type", "status", "sequence", "description", "is_single_stage", "is_splinted", "gender_required", "age_required", "min_days_to_process", "max_days_to_process", "enable_auto_billing", "auto_billing_days", "is_teeth_based_price", "teeth_pricing_type", "teeth_price_per_tooth", "teeth_first_tooth_price", "teeth_additional_tooth_price", "teeth_custom_prices"],
+      details: ["name", "code", "subcategory_id", "type", "status", "sequence", "description", "is_single_stage", "is_splinted", "gender_required", "age_required", "min_days_to_process", "max_days_to_process", "enable_auto_billing", "auto_billing_days"],
+      pricing: ["base_price", "is_teeth_based_price", "teeth_pricing_type", "teeth_price_per_tooth", "teeth_first_tooth_price", "teeth_additional_tooth_price", "teeth_custom_prices"],
       variation: ["enable_tooth_count_variation", "tooth_count_variations"],
       grades: ["grades", "has_grade_based_pricing", "default_grade_id"],
       stages: ["stages"],
@@ -2753,7 +2757,7 @@ export function AddLabProductModal({
       }
 
       // Collect fields from ALL tabs so change-detection covers the whole form
-      const allTabIds = ["details", "variation", "grades", "stages", "impressions", "gumShade", "teethShade", "material", "addOns", "toothChartConfigurations", "visibility"]
+      const allTabIds = ["details", "pricing", "variation", "grades", "stages", "impressions", "gumShade", "teethShade", "material", "addOns", "toothChartConfigurations", "visibility"]
       const allFields = allTabIds.flatMap(tabId => getSectionFields(tabId))
 
       // Create a subset of formData with all tab fields
@@ -3446,6 +3450,30 @@ export function AddLabProductModal({
                     isSaving={isSubmitting || isUpdating || isCreating}
                     jawPhotos={jawPhotos}
                     onJawPhotoChange={handleJawPhotoChange}
+                    mode="details"
+                  />
+                </TabsContent>
+
+                <TabsContent value="pricing" className="mt-0 p-6 focus-visible:outline-none">
+                  <ProductDetailsSection
+                    control={control}
+                    register={register}
+                    sections={sections}
+                    toggleSection={toggleSection}
+                    getValidationError={getValidationError}
+                    currentParentDropdownCategories={currentParentDropdownCategories}
+                    categoriesWithSubcategories={categoriesWithSubcategories}
+                    editingSubcategoryName={editingProduct?.subcategory?.name}
+                    editingProduct={editingProduct}
+                    onImageChange={setImageBase64}
+                    currentImageBase64={imageBase64}
+                    userRole={userRole}
+                    setValue={setValue}
+                    onSave={editingProduct ? handleFormSubmit : undefined}
+                    isSaving={isSubmitting || isUpdating || isCreating}
+                    jawPhotos={jawPhotos}
+                    onJawPhotoChange={handleJawPhotoChange}
+                    mode="pricing"
                   />
                 </TabsContent>
 

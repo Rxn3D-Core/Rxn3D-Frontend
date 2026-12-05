@@ -40,6 +40,7 @@ import {
   Workflow,
 } from "lucide-react"
 import type { ReactNode } from "react"
+import { PRICING_MANAGER_MENU_PERMISSIONS } from "@/lib/pricing-manager/access"
 import { useTranslation } from "react-i18next"
 export interface MenuItem {
   id: string
@@ -399,6 +400,14 @@ export const labAdminMenu: MenuItem[] = [
         path: "/lab-tools/slip-activity",
         // Page itself is lab-role only (LabSideRoute); this just ties the menu item to a lab permission.
         permission: ["view_case_details_status"],
+      },
+      {
+        id: "pricing-manager",
+        title: "Pricing Manager",
+        icon: <BadgeDollarSign className="h-5 w-5" />,
+        path: "/lab-tools/pricing-manager",
+        // RXN-162: reuses Product Management view/edit. The page applies the stricter rule (access_product_management + view/update).
+        permission: PRICING_MANAGER_MENU_PERMISSIONS,
       },
     ],
   },

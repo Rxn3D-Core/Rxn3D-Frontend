@@ -46,6 +46,9 @@ export interface ProductInvoiceListItem {
   on_statement?: boolean
   statement_id?: number | null
   products_count?: number
+  price_locked?: boolean
+  priced_at?: string | null
+  price_lock_state?: "locked" | "frozen" | string | null
   created_at?: string | null
   /**
    * Optional row fields so the list can look like the slip listing (requested from the backend after RXN-90 v1;
@@ -101,9 +104,17 @@ export interface ProductInvoicePagination {
   to: number | null
 }
 
+/** RXN-181: total and average for everything the filters match, across all pages. */
+export interface ProductInvoiceListSummary {
+  total_invoices: number
+  total_amount: string
+  average_invoice_amount: string
+}
+
 export interface ProductInvoiceListResult {
   data: ProductInvoiceListItem[]
   pagination: ProductInvoicePagination
+  summary?: ProductInvoiceListSummary
 }
 
 export interface ProductInvoiceListParams {
@@ -118,6 +129,22 @@ export interface ProductInvoiceListParams {
   not_on_statement?: boolean
   per_page?: number
   page?: number
+  // RXN-181: same filters and sorting as the slip invoice list.
+  patient_name?: string
+  office_name?: string
+  doctor_name?: string
+  case_number?: string
+  product_name?: string
+  category_id?: number
+  subcategory_id?: number
+  product_id?: number
+  stage_id?: number
+  has_attachment?: boolean
+  has_addon?: boolean
+  amount_min?: number
+  amount_max?: number
+  sort_by?: string
+  sort_direction?: "asc" | "desc"
 }
 
 export type ProductInvoiceLineType =
@@ -205,6 +232,10 @@ export interface ProductInvoiceDetail {
   statement_id?: number | null
   /** Backend's lock flag (billed/paid/overdue or on a statement). */
   is_locked?: boolean
+  /** RXN-162 price lock (read only): the invoice keeps the prices it was created with. */
+  price_locked?: boolean
+  priced_at?: string | null
+  price_lock_state?: "locked" | "frozen" | string | null
   notes?: string | null
   total_amount: string | number
   products: ProductInvoiceProduct[]
