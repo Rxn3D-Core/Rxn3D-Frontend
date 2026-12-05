@@ -37,7 +37,7 @@ test("section query carries scope, filters, sort and paging", () => {
   assert.equal(qs.get("scope_id"), "12")
   assert.equal(qs.get("search"), "crown")
   assert.equal(qs.get("category"), "Fixed")
-  assert.equal(qs.get("sort"), "desc") // the built API sorts by name: asc or desc
+  assert.equal(qs.get("sort"), "-name") // a column, with a leading "-" for descending
   assert.equal(qs.get("page"), "2")
   assert.equal(qs.get("per_page"), "50")
   const lab = new URLSearchParams(buildSectionQueryString({ scope: { type: "lab", id: null } }))
@@ -90,9 +90,14 @@ test("404 pricing_manager_disabled and 409 draft_conflict become typed errors", 
   await assert.rejects(saveDraftEntries([], 1), (e) => isDraftConflict(e))
 })
 
-test("sort maps to asc/desc on name and other columns are dropped", () => {
-  assert.equal(new URLSearchParams(buildSectionQueryString({ scope: { type: "lab", id: null }, sort: "name" })).get("sort"), "asc")
-  assert.equal(new URLSearchParams(buildSectionQueryString({ scope: { type: "lab", id: null }, sort: "category" })).has("sort"), false)
+test("sort keeps a known column (leading - is descending), maps asc/desc to name, and drops anything else", () => {
+  const sortOf = (sort) => new URLSearchParams(buildSectionQueryString({ scope: { type: "lab", id: null }, sort }))
+  assert.equal(sortOf("name").get("sort"), "name")
+  assert.equal(sortOf("-price").get("sort"), "-price")
+  assert.equal(sortOf("category").get("sort"), "category")
+  assert.equal(sortOf("asc").get("sort"), "name")
+  assert.equal(sortOf("desc").get("sort"), "-name")
+  assert.equal(sortOf("password").has("sort"), false)
 })
 
 test("preview amounts sent as numbers become two-decimal strings, blank stays null", () => {

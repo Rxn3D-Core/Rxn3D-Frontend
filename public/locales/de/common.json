@@ -43,6 +43,11 @@
     "loginButton": "Anmelden",
     "loggingIn": "Anmeldung läuft..."
   },
+  "panelAccess": {
+    "title": "Keine Berechtigung",
+    "body": "Sie haben keine Berechtigung, diese Seite aufzurufen.",
+    "goToDashboard": "Zum Dashboard"
+  },
   "labProfile": {
     "title": "Laborprofil verwalten",
     "labId": "Labor-ID",
@@ -264,10 +269,15 @@
       "transferred": "{{count}} Fälle wurden übertragen."
     }
   },
-  "panelAccess": {
-    "title": "Keine Berechtigung",
-    "body": "Sie haben keine Berechtigung, diese Seite aufzurufen.",
-    "goToDashboard": "Zum Dashboard"
+  "timezone": {
+    "label": "Zeitzone",
+    "comingSoon": "Die Auswahl der Zeitzone ist bald verfügbar",
+    "savedTitle": "Zeitzone aktualisiert",
+    "saveFailed": "Die Zeitzone konnte nicht aktualisiert werden",
+    "search": "Zeitzonen suchen",
+    "noResults": "Keine Zeitzone gefunden.",
+    "common": "Häufige Zeitzonen",
+    "all": "Alle Zeitzonen"
   },
   "planEditor": {
     "titleNew": "Neuer Tarif",
@@ -501,15 +511,5 @@
       "body": "Die vorgemerkten Änderungen für {{name}} werden gelöscht. Der Live-Tarif und seine Labore sind nicht betroffen.",
       "confirm": "Änderungen verwerfen"
     }
-  },
-  "timezone": {
-    "label": "Zeitzone",
-    "comingSoon": "Die Auswahl der Zeitzone ist bald verfügbar",
-    "savedTitle": "Zeitzone aktualisiert",
-    "saveFailed": "Die Zeitzone konnte nicht aktualisiert werden",
-    "search": "Zeitzonen suchen",
-    "noResults": "Keine Zeitzone gefunden.",
-    "common": "Häufige Zeitzonen",
-    "all": "Alle Zeitzonen"
   }
 }

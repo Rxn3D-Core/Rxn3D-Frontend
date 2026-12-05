@@ -43,6 +43,11 @@
     "loginButton": "登录",
     "loggingIn": "登录中..."
   },
+  "panelAccess": {
+    "title": "无权限",
+    "body": "您无权访问此页面。",
+    "goToDashboard": "前往仪表板"
+  },
   "labProfile": {
     "title": "管理实验室资料",
     "labId": "实验室ID",
@@ -264,10 +269,15 @@
       "transferred": "已转移 {{count}} 个病例。"
     }
   },
-  "panelAccess": {
-    "title": "无权限",
-    "body": "您无权访问此页面。",
-    "goToDashboard": "前往仪表板"
+  "timezone": {
+    "label": "时区",
+    "comingSoon": "时区选择即将推出",
+    "savedTitle": "时区已更新",
+    "saveFailed": "无法更新时区",
+    "search": "搜索时区",
+    "noResults": "未找到时区。",
+    "common": "常用时区",
+    "all": "所有时区"
   },
   "planEditor": {
     "titleNew": "新套餐",
@@ -497,15 +507,5 @@
       "body": "{{name}} 的待发布更改将被删除，线上套餐及其实验室不受影响。",
       "confirm": "放弃更改"
     }
-  },
-  "timezone": {
-    "label": "时区",
-    "comingSoon": "时区选择即将推出",
-    "savedTitle": "时区已更新",
-    "saveFailed": "无法更新时区",
-    "search": "搜索时区",
-    "noResults": "未找到时区。",
-    "common": "常用时区",
-    "all": "所有时区"
   }
 }
