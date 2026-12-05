@@ -9,6 +9,7 @@ import { LocationProvider } from "@/contexts/location-context"
 import { CustomerProvider } from "@/contexts/customer-context";
 import { AuthProvider } from "@/contexts/auth-context"
 import { EntitlementProvider } from "@/contexts/entitlement-context"
+import { BetaFeatureSync } from "@/components/beta-feature-sync"
 
 // Create a client
 const queryClient = new QueryClient({
@@ -29,6 +30,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <ReduxProvider>
         <AuthProvider>
+          <BetaFeatureSync />
           <EntitlementProvider>
           <CustomerProvider>
             <LocationProvider>
