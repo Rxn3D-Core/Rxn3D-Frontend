@@ -1,6 +1,7 @@
 import React from "react"
 import { useWatch, Control, UseFormSetValue } from "react-hook-form"
 import type { Path } from "react-hook-form"
+import { withCacheBuster } from "@/lib/image-url"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Trash2, Plus, Info, Image as ImageIcon, AlertCircle } from "lucide-react"
@@ -371,7 +372,7 @@ export function VariationSection({
                     >
                       {imageSrc ? (
                         <img
-                          src={imageSrc && imageSrc.startsWith("http") ? `${imageSrc}${imageSrc.includes("?") ? "&" : "?"}t=${new Date().getTime()}` : imageSrc}
+                          src={withCacheBuster(imageSrc)}
                           alt="variation"
                           className="h-full w-full object-contain"
                         />
