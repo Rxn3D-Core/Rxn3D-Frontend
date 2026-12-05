@@ -5,6 +5,7 @@ import {
   isSingleDefaultOnlyExtractionList,
   isExtractionSelectionOptional,
   canSkipExtractionToothSelection,
+  isDefaultToothHintSuppressedByOptionalSelection,
   shouldAutoSelectArchForDefaultExtraction,
   isOverlayExtractionCode,
   toothHasTimBaseExtraction,
@@ -239,4 +240,32 @@ test("resolveDirectTwoExtractionToggleAction: clears map when returning to TIM d
     type: "assign",
     code: "MT1",
   });
+});
+
+// RXN-204: default tooth-selection hint
+const tim = { name: "Teeth in mouth", code: "TIM1", is_default: "Yes", is_tim: "Yes", status: "Active" };
+const row = (extra) => ({ name: "Missing teeth", code: "MT", is_default: "No", is_tim: "No", overlay: "No", status: "Active", ...extra });
+
+test("hint suppression: Required and Optional both ticked -> hint shown", () => {
+  const ex = [tim, row({ is_required: "Yes", is_optional: "Yes" }), row({ name: "Will extract", code: "WE", is_required: "Yes", is_optional: "Yes" })];
+  assert.equal(isDefaultToothHintSuppressedByOptionalSelection(ex), false);
+});
+
+test("hint suppression: default + optional not-required -> hidden", () => {
+  const ex = [tim, row({ is_optional: "Yes", is_required: "No" })];
+  assert.equal(isDefaultToothHintSuppressedByOptionalSelection(ex), true);
+});
+
+test("hint suppression: single default only -> hidden", () => {
+  assert.equal(isDefaultToothHintSuppressedByOptionalSelection([tim]), true);
+});
+
+test("hint suppression: no extractions -> hidden", () => {
+  assert.equal(isDefaultToothHintSuppressedByOptionalSelection([]), true);
+  assert.equal(isDefaultToothHintSuppressedByOptionalSelection(undefined), true);
+});
+
+test("hint suppression: required overlay row does not force the hint", () => {
+  const ex = [tim, row({ overlay: "Yes", is_required: "Yes", is_optional: "Yes" })];
+  assert.equal(isDefaultToothHintSuppressedByOptionalSelection(ex), true);
 });
