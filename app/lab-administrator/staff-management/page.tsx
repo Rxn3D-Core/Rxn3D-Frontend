@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Filter, Search, Plus, ChevronDown, Pencil, Trash2, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { canRemoveMember } from "@/lib/role-rank"
+import { extractUserCustomerRoleLinks } from "@/lib/user-customer-roles"
 import { OffboardMemberDialog } from "@/components/offboarding/offboard-member-dialog"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -49,32 +50,22 @@ const formatRoleLabel = (role?: string) =>
 const extractRoleName = (role: any): string | undefined =>
   typeof role === "string" ? role : role?.name
 
-// Derive the role label and department names for the currently selected customer
+// Derive the role label and department names for the currently selected customer.
+// GET /users returns the memberships as `customers[]`; reading them (not the global
+// `roles[]`) keeps the role in step with the selected lab.
 const deriveRoleAndDepartments = (apiUser: any) => {
   const selectedCustomerId = Number(localStorage.getItem("customerId") || 0)
-  const customerUsers = Array.isArray(apiUser.customer_users) ? apiUser.customer_users : []
-  const scoped = selectedCustomerId
-    ? customerUsers.filter((cu: any) => Number(cu?.customer_id || cu?.customer?.id) === selectedCustomerId)
-    : customerUsers
-  const source = scoped.length > 0 ? scoped : customerUsers
+  const links = extractUserCustomerRoleLinks(apiUser)
+  const scoped = selectedCustomerId ? links.filter((l) => l.customerId === selectedCustomerId) : links
+  const source = scoped.length > 0 ? scoped : links
 
   const roleName =
-    source.map((cu: any) => extractRoleName(cu?.role)).find(Boolean) ||
+    source.map((l) => l.roleName).find(Boolean) ||
     extractRoleName(apiUser.roles?.[0]) ||
     extractRoleName(apiUser.role) ||
     "user"
 
-  const departmentNames = Array.from(
-    new Set(
-      source
-        .flatMap((cu: any) =>
-          Array.isArray(cu?.departments)
-            ? cu.departments.map((d: any) => d?.department?.name ?? d?.name)
-            : [],
-        )
-        .filter(Boolean),
-    ),
-  )
+  const departmentNames = Array.from(new Set(source.flatMap((l) => l.departments).filter(Boolean)))
 
   return {
     role: roleName,
