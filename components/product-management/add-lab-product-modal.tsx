@@ -1243,12 +1243,12 @@ export function AddLabProductModal({
 
   const fetchData = useCallback(() => {
     fetchParentDropdownCategories()
-    fetchGrades()
-    fetchStages()
-    fetchImpressions()
+    fetchGrades(undefined, undefined, { ignoreListFilters: true })
+    fetchStages(undefined, undefined, { ignoreListFilters: true })
+    fetchImpressions(undefined, undefined, { ignoreListFilters: true })
     fetchGumShadeBrands()
-    fetchTeethShadeBrands()
-    fetchMaterials()
+    fetchTeethShadeBrands(undefined, undefined, { ignoreListFilters: true })
+    fetchMaterials(undefined, undefined, { ignoreListFilters: true })
     fetchRetentions()
     fetchAllAddOns()
     fetchCustomers("office")
