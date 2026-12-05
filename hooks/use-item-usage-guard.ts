@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast"
 import { resolveLibraryCustomerId } from "@/components/case-design-center/utils/libraryCustomerId"
 import { useProductLibraryWarningsStore } from "@/stores/product-library-warnings-store"
 import {
-  findProductsUsingItem,
+  findProductsUsingItems,
   type UsageItemType,
   type UsingProduct,
 } from "@/lib/product-library/item-usage"
@@ -26,8 +26,19 @@ const fetchLibraryJson = async (path: string) => {
   return response.json()
 }
 
+/** RXN-157: an edit window calls this instead of saving when it sets an item Inactive; `save` does the save. */
+export type DeactivateGuard = (
+  /** shadeIds (RXN-160): check these shades of the brand instead of the brand itself */
+  item: { id: number; name: string; shadeIds?: number[] },
+  save: () => Promise<boolean>,
+) => Promise<void>
+
 interface GuardRequest {
-  itemId: number
+  itemId?: number
+  /** Bulk delete: the selected ids (used instead of itemId) */
+  itemIds?: number[]
+  /** Checks a different item type than the page's own (a shade inside a brand) */
+  checkType?: UsageItemType
   itemName: string
   action: WarningActionType
   /** Performs the disable or delete. Returning false means it failed (no sidebar warning). */
@@ -42,6 +53,7 @@ interface ModalState {
   products: UsingProduct[]
   run: () => unknown | Promise<unknown>
   markWarning: boolean
+  isBulk?: boolean
 }
 
 /**
@@ -64,14 +76,15 @@ export function useItemUsageGuard(
   const explicitCustomerId = options.customerId
 
   const requestAction = useCallback(
-    async ({ itemId, itemName, action, run, onNotUsed }: GuardRequest) => {
-      if (checkingId !== null) return
-      setCheckingId(itemId)
+    async ({ itemId, itemIds, checkType, itemName, action, run, onNotUsed }: GuardRequest) => {
+      const ids = itemIds ?? (itemId === undefined ? [] : [itemId])
+      if (checkingId !== null || ids.length === 0) return
+      setCheckingId(ids[0])
       let products: UsingProduct[] | null = null
       try {
-        products = await findProductsUsingItem({
-          type,
-          itemId,
+        products = await findProductsUsingItems({
+          type: checkType ?? type,
+          itemIds: ids,
           customerId: explicitCustomerId ?? resolveLibraryCustomerId() ?? null,
           fetchJson: fetchLibraryJson,
         })
@@ -90,12 +103,12 @@ export function useItemUsageGuard(
       }
 
       if (products && products.length > 0) {
-        setModal({ action, itemName, products, run, markWarning: true })
+        setModal({ action, itemName, products, run, markWarning: true, isBulk: itemIds !== undefined && !itemName })
         setIsOpen(true)
         return
       }
       // Not used (or check failed): keep today's behaviour.
-      ;(onNotUsed ?? run)()
+      await (onNotUsed ?? run)()
     },
     [checkingId, explicitCustomerId, t, toast, type],
   )
@@ -128,7 +141,22 @@ export function useItemUsageGuard(
     }
   }, [addWarning, modal, type])
 
+  /** Props for an edit window whose item is of this type */
+  const editGuard: { onDeactivate: DeactivateGuard; isCheckingUsage: boolean } = {
+    onDeactivate: ({ id, name, shadeIds }, save) =>
+      requestAction({
+        ...(shadeIds
+          ? { itemIds: shadeIds, checkType: `${type}-variant` as UsageItemType }
+          : { itemId: id }),
+        itemName: name,
+        action: "deactivate",
+        run: save,
+      }),
+    isCheckingUsage: checkingId !== null,
+  }
+
   return {
+    editGuard,
     requestAction,
     openConfirm,
     checkingId,
@@ -139,6 +167,7 @@ export function useItemUsageGuard(
       type: modal?.action ?? ("deactivate" as WarningActionType),
       itemName: modal?.itemName ?? "",
       products: modal?.products ?? [],
+      isBulk: modal?.isBulk ?? false,
       productHref: (productId: number) => `${productsPath}?edit=${productId}`,
       isLoading: isRunning,
     },

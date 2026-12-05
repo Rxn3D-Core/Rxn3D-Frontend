@@ -17,6 +17,8 @@ import { useLanguage } from "@/contexts/language-context"
 import { useTranslation } from "react-i18next"
 import { DeleteConfirmationModal } from "@/components/ui/delete-confirmation-modal"
 import { TableNameWithImage } from "@/components/product-management/table-image-preview"
+import { ManagePriceButton } from "@/components/pricing-manager/manage-price-button"
+import { useOpenRecordFromUrl } from "@/hooks/use-open-record-from-url"
 
 const mockStageGroups = [
   { id: 1, name: "Default Stage Group" },
@@ -170,10 +172,12 @@ export default function StagesPage() {
     setStageDeleteTargetId(null)
   }
 
+  useOpenRecordFromUrl({ items: stages, setSearch: setSearchInput, open: (item) => handleEdit(item as Stage) as never })
+
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
       {/* Page Title */}
-      <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-200 bg-gray-50/50">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-[#1162a8] rounded-lg">
             <Package className="h-5 w-5 text-white" />
@@ -183,6 +187,21 @@ export default function StagesPage() {
             <p className="text-sm text-gray-500">{t("Manage workflow stages and processing configurations")}</p>
           </div>
         </div>
+          <Button
+            className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
+            onClick={() => setIsLinkProductsModalOpen(true)}
+          >
+            <Link className="h-4 w-4 mr-2" />
+            {t("Link Products")}
+          </Button>
+          <Button
+            className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
+            onClick={handleOpenCreateStageModal}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            {t("Add Stage")}
+          </Button>
+        <ManagePriceButton section="stages" />
       </div>
 
       {/* Enhanced Header Section */}
@@ -241,21 +260,7 @@ export default function StagesPage() {
         </div>
 
         <div className="flex gap-3">
-          <Button
-            className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
-            onClick={() => setIsLinkProductsModalOpen(true)}
-          >
-            <Link className="h-4 w-4 mr-2" />
-            {t("Link Products")}
-          </Button>
 
-          <Button
-            className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
-            onClick={handleOpenCreateStageModal}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t("Add Stage")}
-          </Button>
 
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />

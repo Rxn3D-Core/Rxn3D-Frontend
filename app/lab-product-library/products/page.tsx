@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SearchableSelect } from "@/components/ui/searchable-select"
 import { TableRowSkeleton } from "@/components/ui/loading-skeleton"
 import { AddProductModal } from "@/components/product-management/add-product-modal"
+import { ImportProductsButton } from "@/components/product-management/import-products/import-products-button"
 import { AddFieldModal } from "@/components/advance-mode"
 import type { AdvanceField } from "@/lib/api/advance-mode-query"
 import type { AdvanceFieldEditorRequest } from "@/components/product-management/add-lab-product-modal/AdvanceFieldsSection"
@@ -24,6 +25,8 @@ import { useAuth } from "@/contexts/auth-context"
 import { useToast } from "@/components/ui/use-toast"
 import { usePermissionCapabilities } from "@/hooks/use-permission-capabilities"
 import { useAdvanceModeAccess } from "@/hooks/use-advance-mode-access"
+import { ManagePriceButton } from "@/components/pricing-manager/manage-price-button"
+import { useOpenRecordFromUrl } from "@/hooks/use-open-record-from-url"
 
 export default function ProductsPage() {
   const {
@@ -397,10 +400,12 @@ export default function ProductsPage() {
       : [])
   ], [availableSubcategories, t])
 
+  useOpenRecordFromUrl({ items: products, setSearch: setSearchInput, open: (item) => handleEdit(item.id) as never })
+
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
       {/* Page Title */}
-      <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-200 bg-gray-50/50">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-[#1162a8] rounded-lg">
             <Package2 className="h-5 w-5 text-white" />
@@ -410,12 +415,39 @@ export default function ProductsPage() {
             <p className="text-sm text-gray-500">{t("Manage your product catalog and configurations")}</p>
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <Button
+          className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
+          onClick={() => {
+            setEditingProduct(null)
+            setIsAddProductModalOpen(true)
+          }}
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          {t("Add Product")}
+        </Button>
+        <ImportProductsButton
+          customerId={customerId}
+          onImported={() =>
+            fetchProductsRef.current(
+              currentPage,
+              Number(entriesPerPage),
+              searchQuery,
+              sortColumn,
+              sortDirection,
+              statusFilter,
+              subcategoryFilter,
+            )
+          }
+        />
+          <ManagePriceButton section="products" />
+        </div>
       </div>
 
       {/* Header Section */}
       <div className="px-4 sm:px-6 py-4 border-b border-gray-200">
         {/* Filters Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-4 mb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-gray-700">{t("Show")}</span>
@@ -494,24 +526,7 @@ export default function ProductsPage() {
               </Button>
             </div>
           )}
-        </div>
-
-        {/* Actions Row */}
-        <div className="flex flex-col sm:flex-row gap-3 sm:justify-between sm:items-center">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Button
-              className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
-              onClick={() => {
-                setEditingProduct(null)
-                setIsAddProductModalOpen(true)
-              }}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t("Add Product")}
-            </Button>
-          </div>
-
-          <div className="relative w-full sm:w-auto">
+          <div className="relative w-full sm:w-auto lg:ml-auto">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
               type="search"

@@ -19,6 +19,8 @@ interface WarningActionModalProps {
   /** Link target for a product row in the "Show products" list */
   productHref?: (productId: number) => string
   isLoading?: boolean
+  /** Several selected items: the message does not name one item */
+  isBulk?: boolean
 }
 
 export function WarningActionModal({
@@ -30,6 +32,7 @@ export function WarningActionModal({
   products = [],
   productHref,
   isLoading = false,
+  isBulk = false,
 }: WarningActionModalProps) {
   const { t } = useTranslation()
   const [showProducts, setShowProducts] = useState(false)
@@ -107,7 +110,17 @@ export function WarningActionModal({
                   className="text-[18px] leading-[30px] text-[#000000]"
                   style={{ fontFamily: "Verdana, sans-serif" }}
                 >
-                  {type === "delete"
+                  {isBulk && type === "deactivate"
+                    ? t(
+                        "productLibrary.usageWarning.usedInBulkDisable",
+                        "Some selected items are currently used in these products. Disabling them will mark these products as incomplete.",
+                      )
+                    : isBulk
+                    ? t(
+                        "productLibrary.usageWarning.usedInBulkDelete",
+                        "Some selected items are currently used in these products. Deleting them will mark these products as incomplete.",
+                      )
+                    : type === "delete"
                     ? t(
                         "productLibrary.usageWarning.usedInDelete",
                         "This {{itemName}} is currently used in these products. Deleting it will mark these products as incomplete.",

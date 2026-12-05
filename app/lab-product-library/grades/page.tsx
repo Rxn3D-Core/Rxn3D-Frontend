@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CreateGradeModal } from "@/components/product-management/create-grade-modal"
 import { CreateGradeGroupModal } from "@/components/product-management/create-grade-group-modal"
 import { DeleteConfirmationModal } from "@/components/ui/delete-confirmation-modal"
+import { WarningActionModal } from "@/components/ui/warning-action-modal"
+import { useItemUsageGuard } from "@/hooks/use-item-usage-guard"
 import { useGrades, type Grade } from "@/contexts/product-grades-context"
 import { useLanguage } from "@/contexts/language-context"
 import { TableNameWithImage } from "@/components/product-management/table-image-preview"
@@ -53,6 +55,8 @@ export default function GradesPage() {
   const [searchInput, setSearchInput] = useState(contextSearchQuery)
 
   const { currentLanguage } = useLanguage()
+
+  const usageGuard = useItemUsageGuard("grades")
 
   // Delete modal state
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
@@ -158,15 +162,34 @@ export default function GradesPage() {
 
   function handleDelete(gradeId: number): void {
     const grade = grades.find(g => g.id === gradeId) || null
-    setDeleteTargetGrade(grade)
-    setIsBulkDelete(false)
-    setIsDeleteModalOpen(true)
+    void usageGuard.requestAction({
+      itemId: gradeId,
+      itemName: grade?.name || "",
+      action: "delete",
+      run: () => deleteGrade(gradeId),
+      // Not used by any product: confirm as before
+      onNotUsed: () => {
+        setDeleteTargetGrade(grade)
+        setIsBulkDelete(false)
+        setIsDeleteModalOpen(true)
+      },
+    })
   }
 
   function handleBulkDelete(): void {
-    setDeleteTargetGrade(null)
-    setIsBulkDelete(true)
-    setIsDeleteModalOpen(true)
+    const ids = [...selectedItems]
+    void usageGuard.requestAction({
+      itemIds: ids,
+      itemName: "",
+      action: "delete",
+      run: () => bulkDeleteGrades(ids),
+      // None used by any product: confirm as before
+      onNotUsed: () => {
+        setDeleteTargetGrade(null)
+        setIsBulkDelete(true)
+        setIsDeleteModalOpen(true)
+      },
+    })
   }
 
   async function confirmDelete() {
@@ -228,6 +251,7 @@ export default function GradesPage() {
                 size="sm"
                 className="text-red-600 border-red-200 hover:bg-red-50"
                 onClick={handleBulkDelete}
+                disabled={usageGuard.checkingId !== null}
               >
                 <TrashIcon className="h-4 w-4 mr-1" />
                 Delete Selected
@@ -362,6 +386,8 @@ export default function GradesPage() {
                             size="sm"
                             className="h-8 w-8 p-0 text-gray-600 hover:text-red-600 hover:bg-red-50"
                             onClick={() => handleDelete(grade.id)}
+                            disabled={usageGuard.checkingId !== null}
+                            aria-label={`Delete ${grade.name}`}
                           >
                             <TrashIcon className="h-4 w-4" />
                           </Button>
@@ -474,6 +500,7 @@ export default function GradesPage() {
         }}
         editingGrade={editingGrade}
         editId={editingGrade?.id}
+        {...usageGuard.editGuard}
       />
 
       <CreateGradeGroupModal
@@ -481,6 +508,9 @@ export default function GradesPage() {
         onClose={() => setIsCreateGradeGroupModalOpen(false)}
         onChanges={setIsModalDirty} 
       />
+
+      {/* Rendered last so it opens above the edit modal */}
+      <WarningActionModal {...usageGuard.modalProps} />
     </div>
   )
 }

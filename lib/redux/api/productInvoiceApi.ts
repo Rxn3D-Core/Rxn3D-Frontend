@@ -38,6 +38,7 @@ export const productInvoiceApi = apiSlice.injectEndpoints({
       transformResponse: (response: Envelope<Partial<ProductInvoiceListResult>>): ProductInvoiceListResult => ({
         data: Array.isArray(response?.data?.data) ? response.data!.data! : [],
         pagination: response?.data?.pagination ?? emptyPagination(),
+        summary: response?.data?.summary,
       }),
       providesTags: [LIST_TAG],
     }),

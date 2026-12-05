@@ -176,6 +176,10 @@ export interface BillingInvoice {
   last_edited_at?: string | null
   last_edited_by?: { id?: number; name?: string | null; email?: string | null } | null
   edit_logs?: unknown[]
+  /** RXN-162 price lock (read only). */
+  price_locked?: boolean
+  priced_at?: string | null
+  price_lock_state?: "locked" | "frozen" | string | null
   slip?: {
     id?: number
     slip_number?: string | null

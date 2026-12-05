@@ -12,6 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SlipListingCalendarIcon } from "@/components/slip-listing/SlipListingCalendarIcon"
 import { X } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { fetchLabStageNames } from "./lab-stage-options"
 import { useSlipContext } from "./SlipContext"
 import { useSlipCreation } from "@/contexts/slip-creation-context"
 import SlipAttachmentBrowserDialog from "@/components/slip-attachment-browser-dialog"
@@ -75,6 +77,7 @@ import {
   saveSlipListingStatusFilters,
 } from "@/lib/slip-listing-preferences"
 import { loadSlipListingPage, saveSlipListingPage } from "@/lib/slip-listing-page"
+import { useSlipListingSelection } from "@/hooks/use-slip-listing-selection"
 import { printPaperSlipV6ForSlip } from "@/lib/print-paper-slip-v6-from-slip"
 // Multiple paper slip print disabled from listing
 // import { printPaperSlipV6ForSlips } from "@/lib/print-paper-slip-v6-from-slip"
@@ -214,7 +217,7 @@ export default function LabSlipV3Page() {
   const [currentPage, setCurrentPage] = useState(1)
   const [listingPageReady, setListingPageReady] = useState(false)
   const [itemsPerPage, setItemsPerPage] = useState(SLIP_LISTING_DEFAULT_PER_PAGE)
-  const [selected, setSelected] = useState<number[]>([])
+  const [selected, setSelected] = useSlipListingSelection("lab")
   const [menuRow, setMenuRow] = useState<number | null>(null)
   const [archiveConfirm, setArchiveConfirm] = useState<number | null>(null)
   const [printDropdownOpen, setPrintDropdownOpen] = useState<number | null>(null)
@@ -314,10 +317,11 @@ export default function LabSlipV3Page() {
       selectedStatuses.join(","),
       officeFilter,
       productType,
+      stageFilter,
       dateRangeKey,
       showWithAttachments ? "attachments" : "",
     ].join("|"),
-    [debouncedSearch, selectedLocations, selectedStatuses, officeFilter, productType, dateRangeKey, showWithAttachments]
+    [debouncedSearch, selectedLocations, selectedStatuses, officeFilter, productType, stageFilter, dateRangeKey, showWithAttachments]
   )
   const prevFilterSigRef = useRef<string | null>(null)
 
@@ -360,13 +364,14 @@ export default function LabSlipV3Page() {
       office_code: officeFilter !== "All" ? officeFilter : undefined,
       statuses: selectedStatuses.length > 0 ? selectedStatuses : undefined,
       has_attachments: showWithAttachments ? true : undefined,
+      stage_name: stageFilter !== "All" ? stageFilter : undefined,
       product_name: productType !== "All" ? productType : undefined,
       delivery_date_start: dateRange.start ? formatYmd(dateRange.start) : undefined,
       delivery_date_end: dateRange.end ? formatYmd(dateRange.end) : undefined,
       page: pageToFetch,
       per_page: itemsPerPage,
     })
-  }, [listingPageReady, filterSig, currentPage, itemsPerPage, fetchLabSlips, selectedLocations, selectedStatuses, officeFilter, showWithAttachments, productType, dateRange.start, dateRange.end])
+  }, [listingPageReady, filterSig, currentPage, itemsPerPage, fetchLabSlips, selectedLocations, selectedStatuses, officeFilter, showWithAttachments, productType, stageFilter, dateRange.start, dateRange.end])
 
   // Advanced-filter dropdown options accumulate across fetches instead of being
   // derived solely from the latest (already-filtered) `slips` response — otherwise
@@ -375,7 +380,12 @@ export default function LabSlipV3Page() {
   const seenOfficesRef = useRef<Set<string>>(new Set())
   const seenDoctorsRef = useRef<Set<string>>(new Set())
   const seenProductNamesRef = useRef<Set<string>>(new Set())
-  const seenStagesRef = useRef<Set<string>>(new Set())
+  const { data: allStages = [], isLoading: stagesLoading, isError: stagesFailed } = useQuery({
+    queryKey: ["lab-listing-stage-options", listingCustomerId],
+    enabled: showAdvancedFilter && Boolean(listingCustomerId),
+    queryFn: () => fetchLabStageNames(listingCustomerId!),
+    staleTime: 60_000,
+  })
 
   useMemo(() => {
     slips.forEach((s) => {
@@ -387,16 +397,11 @@ export default function LabSlipV3Page() {
         if (/^(upper|lower)$/i.test(normalized)) return
         seenProductNamesRef.current.add(normalized)
       })
-      ;(s.stageNames || []).forEach((name) => {
-        const normalized = name.trim()
-        if (normalized) seenStagesRef.current.add(normalized)
-      })
     })
   }, [slips])
 
   const allDoctors = useMemo(() => Array.from(seenDoctorsRef.current), [slips])
   const allProductNames = useMemo(() => Array.from(seenProductNamesRef.current).sort((a, b) => a.localeCompare(b)), [slips])
-  const allStages = useMemo(() => Array.from(seenStagesRef.current).sort((a, b) => a.localeCompare(b)), [slips])
 
   const officeFilterOptions = useMemo(() => {
     const seen = new Set<string>()
@@ -449,13 +454,10 @@ export default function LabSlipV3Page() {
       if (doctorFilter !== "All" && slip.doctor !== doctorFilter) {
         return false
       }
-      if (stageFilter !== "All" && !(slip.stageNames || []).includes(stageFilter)) {
-        return false
-      }
       return true
     })
     return sortRows(filtered, sortKey, sortDirection, selectedLocations.length === 0)
-  }, [selectedLocations, slips, doctorFilter, stageFilter, sortKey, sortDirection])
+  }, [selectedLocations, slips, doctorFilter, sortKey, sortDirection])
 
   const handleSortChange = useCallback((key: ColumnKey) => {
     if (sortKey === key) {
@@ -465,7 +467,7 @@ export default function LabSlipV3Page() {
       setSortDirection("asc")
     }
   }, [sortKey])
-  const clientFiltering = doctorFilter !== "All" || stageFilter !== "All"
+  const clientFiltering = doctorFilter !== "All"
   const totalListingCount = clientFiltering ? slipsPage.length : labListingPagination?.total ?? slips.length
   const maxPage = clientFiltering ? 1 : Math.max(1, labListingPagination?.last_page ?? 1)
 
@@ -951,6 +953,8 @@ export default function LabSlipV3Page() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="All">All Stages</SelectItem>
+            {stagesLoading && <p role="status" className="px-2 py-1 text-sm">Loading stages…</p>}
+            {stagesFailed && <p role="alert" className="px-2 py-1 text-sm">Couldn’t load lab stages.</p>}
             {allStages.map((stage) => (
               <SelectItem key={stage} value={stage}>{stage}</SelectItem>
             ))}
@@ -1048,6 +1052,7 @@ export default function LabSlipV3Page() {
           selected={selected}
           selectAllChecked={selectAllHeaderChecked}
           onSelectAll={handleSelectAllPage}
+          onClearSelection={() => setSelected([])}
           onSelectRow={(id) => setSelected((cur) => cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id])}
           rowActions={{
             onOpen: (row) => router.push(buildVirtualSlipV2Path(row.caseId, row.id)),

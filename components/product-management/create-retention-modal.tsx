@@ -13,6 +13,7 @@ import { ChevronDown, ChevronRight, Info, X, Trash2, Edit, Copy, Check } from "l
 import { cn } from "@/lib/utils"
 import { DiscardChangesDialog } from "./discard-changes-dialog"
 import { useRetention } from "@/contexts/product-retention-context"
+import type { DeactivateGuard } from "@/hooks/use-item-usage-guard"
 import { useAuth } from "@/contexts/auth-context"
 import { generateCodeFromName } from "@/lib/utils"
 import { isLabLibraryRole, resolveLibraryCustomerId, userHasLabLibraryRole } from "@/lib/customer-scope"
@@ -37,9 +38,12 @@ interface CreateRetentionModalProps {
   onClose: () => void
   retention?: any | null
   isCopying?: boolean // Flag to indicate if we're copying a retention
+  /** RXN-158: called instead of saving when an edit sets the type Inactive */
+  onDeactivate?: DeactivateGuard
+  isCheckingUsage?: boolean
 }
 
-export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = false }: CreateRetentionModalProps) {
+export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = false, onDeactivate, isCheckingUsage = false }: CreateRetentionModalProps) {
   const { createRetention, updateRetention, getRetentionDetail } = useRetention()
   const { user } = useAuth()
   const [retentionName, setRetentionName] = useState("")
@@ -48,6 +52,8 @@ export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = f
   const [additionalPrice, setAdditionalPrice] = useState("")
   const [priceOption, setPriceOption] = useState("no-price")
   const [status, setStatus] = useState("Active")
+  // Status as loaded, to tell when an edit sets the type Inactive
+  const [loadedStatus, setLoadedStatus] = useState("Active")
   const [detailsEnabled, setDetailsEnabled] = useState(true)
   const [linkToProductsExpanded, setLinkToProductsExpanded] = useState(false)
   const [imageVariationsOpen, setImageVariationsOpen] = useState(false)
@@ -213,6 +219,7 @@ export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = f
           setPrice(detail.price ? detail.price.toString() : "")
           setPriceOption(detail.price ? "with-price" : "no-price")
           setStatus(retentionStatus)
+          setLoadedStatus(retentionStatus)
           setDetailsEnabled(retentionStatus === "Active")
           
           // Load options if available
@@ -267,6 +274,8 @@ export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = f
   }
 
   const handleClose = () => {
+    // A pending usage check would otherwise save after the user closed the window
+    if (isCheckingUsage) return
     if (hasChanges) {
       setShowDiscardDialog(true)
     } else {
@@ -470,7 +479,15 @@ export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = f
     if (!validateForm()) {
       return
     }
+    const isDeactivating = loadedStatus !== "Inactive" && status === "Inactive"
+    if (onDeactivate && retention?.id && !isCopying && isDeactivating) {
+      await onDeactivate({ id: retention.id, name: retentionName.trim() }, saveRetention)
+      return
+    }
+    await saveRetention()
+  }
 
+  const saveRetention = async (): Promise<boolean> => {
     setIsSubmitting(true)
 
     try {
@@ -533,8 +550,10 @@ export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = f
         setOptions([])
         onClose()
       }
+      return success
     } catch (error) {
       console.error("Error creating/updating retention:", error)
+      return false
     } finally {
       setIsSubmitting(false)
     }
@@ -610,7 +629,7 @@ export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = f
     )
   }
 
-  const isSaveDisabled = !retentionName.trim() || !retentionCode.trim() || isSubmitting
+  const isSaveDisabled = !retentionName.trim() || !retentionCode.trim() || isSubmitting || isCheckingUsage
 
   // Determine border colors based on focus and validation state
   const getNameBorderColor = () => {
@@ -867,7 +886,9 @@ export function CreateRetentionModal({ isOpen, onClose, retention, isCopying = f
               disabled={isSaveDisabled}
               className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 disabled:opacity-50"
             >
-              {isSubmitting 
+              {isCheckingUsage
+                ? "Checking products..."
+                : isSubmitting 
                 ? (isCopying ? "Copying..." : "Saving...") 
                 : (isCopying ? "Copy Retention" : "Save Retention")}
             </Button>

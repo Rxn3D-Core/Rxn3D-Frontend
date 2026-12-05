@@ -16,6 +16,8 @@ import { useMaterials } from "@/contexts/product-materials-context"
 import { TooltipContent, Tooltip, TooltipProvider, TooltipTrigger } from "@radix-ui/react-tooltip"
 import { useLanguage } from "@/contexts/language-context"
 import { TableNameWithImage } from "@/components/product-management/table-image-preview"
+import { ManagePriceButton } from "@/components/pricing-manager/manage-price-button"
+import { useOpenRecordFromUrl } from "@/hooks/use-open-record-from-url"
 type SortDirection = "asc" | "desc" | null
 
 interface MaterialGroup {
@@ -163,6 +165,8 @@ export default function MaterialPage() {
     return pages
   }
 
+  useOpenRecordFromUrl({ items: materials, setSearch: setSearchQuery, open: (item) => handleEdit(item) as never })
+
   if (isLoading && materials.length === 0) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -193,7 +197,15 @@ export default function MaterialPage() {
     })
   }
   function handleBulkDelete(): void {
-    setShowBulkDeleteModal(true)
+    const ids = [...selectedItems]
+    void usageGuard.requestAction({
+      itemIds: ids,
+      itemName: "",
+      action: "delete",
+      run: () => bulkDeleteMaterials(ids),
+      // None used by any product: confirm as before
+      onNotUsed: () => setShowBulkDeleteModal(true),
+    })
   }
   async function confirmDelete() {
     if (deleteTargetId !== null) {
@@ -221,7 +233,7 @@ export default function MaterialPage() {
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
       {/* Page Title */}
-      <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-200 bg-gray-50/50">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-[#1162a8] rounded-lg">
             <Package className="h-5 w-5 text-white" />
@@ -231,6 +243,14 @@ export default function MaterialPage() {
             <p className="text-sm text-gray-500">Manage material types and specifications</p>
           </div>
         </div>
+          <Button
+            className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
+            onClick={() => setShowCreateModal(true)}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Add material
+          </Button>
+        <ManagePriceButton section="materials" />
       </div>
 
       {/* Enhanced Header Section */}
@@ -262,6 +282,7 @@ export default function MaterialPage() {
                 size="sm"
                 className="text-red-600 border-red-200 hover:bg-red-50"
                 onClick={handleBulkDelete}
+                disabled={usageGuard.checkingId !== null}
               >
                 <TrashIcon className="h-4 w-4 mr-1" />
                 Delete Selected
@@ -271,13 +292,6 @@ export default function MaterialPage() {
         </div>
 
         <div className="flex gap-3">
-          <Button
-            className="bg-[linear-gradient(256.66deg,#2AA6DE_0%,#82298D_50%,#C9539F_100%)] hover:brightness-110 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors"
-            onClick={() => setShowCreateModal(true)}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add material
-          </Button>
 
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -461,6 +475,7 @@ export default function MaterialPage() {
         isOpen={showCreateModal}
         onClose={handleCloseCreateModal}
         material={editingMaterial} // Pass the editing material for edit mode
+        {...usageGuard.editGuard}
       />
       <CreateMaterialGroupModal isOpen={showCreateGroupModal} onClose={() => setShowCreateGroupModal(false)} />
 

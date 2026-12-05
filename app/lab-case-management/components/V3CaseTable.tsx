@@ -15,6 +15,7 @@ import {
 import { zonedNow } from "@/lib/timezone/index"
 import { readViewerTimeZone } from "@/lib/timezone/viewer"
 import { slipIsInOffice, slipShowsPickupDropoff } from "@/lib/slip-location"
+import { usePlanCapabilities } from "@/hooks/use-plan-capabilities"
 import { isOfficeCustomerContext } from "@/lib/role-utils"
 import { SlipListingStatusBadge } from "@/components/slip-listing/SlipListingStatusBadge"
 import { SlipListingVsIcon } from "@/components/slip-listing/SlipListingVsIcon"
@@ -192,6 +193,7 @@ function openVirtualSlipFromRow(
 }
 
 export function V3CaseTable(props: Props) {
+  const { showPickupDropoff } = usePlanCapabilities()
   // Mobile-only: the card kebab taps open a bottom sheet for this row. Desktop
   // shows all action icons inline, always, so it needs no popover state.
   const [popoverRow, setPopoverRow] = useState<number | null>(null)
@@ -247,7 +249,19 @@ export function V3CaseTable(props: Props) {
       <div className="md:hidden">
         {/* "Cases  1-50 of 209" header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E2E4E8] bg-[#f2f2f2]">
-          <span className="text-[15px] font-bold text-black">Cases</span>
+          <div className="flex items-center gap-3">
+            <span className="text-[15px] font-bold text-black">Cases</span>
+            <label className="flex cursor-pointer items-center gap-2 py-1 text-[13px] text-[#575757]">
+              <Checkbox
+                aria-label="Select all cases on this page"
+                checked={props.selectAllChecked}
+                disabled={props.loading || props.rows.length === 0}
+                onCheckedChange={props.onSelectAll}
+                style={{ width: 20, height: 20 }}
+              />
+              Select all
+            </label>
+          </div>
           <span className="text-[13px] text-[#9ca3af]">
             {props.firstEntry}–{props.lastEntry} of {props.totalCount}
           </span>
@@ -425,7 +439,7 @@ export function V3CaseTable(props: Props) {
                         : !officeProfile
                         ? canMarkReadyToSend(row)
                           ? "readyToSend"
-                          : isPickupDropoffLocation(row)
+                          : showPickupDropoff && isPickupDropoffLocation(row)
                             ? "driverHistory"
                             : null
                         : null
@@ -803,6 +817,7 @@ function DesktopCell({
   virtualSlipHref: string
   openSlipLabel: string
 }) {
+  const { showPickupDropoff } = usePlanCapabilities()
   const cellWidth = column.width
   // Avoid pointer-events-none on <td> — Safari can send those clicks to the wrong row.
   if (column.key === "patient") {
@@ -908,7 +923,7 @@ function DesktopCell({
       : allowDriverActions
         ? canMarkReadyToSend(row)
           ? "readyToSend"
-          : isPickupDropoffLocation(row)
+          : showPickupDropoff && isPickupDropoffLocation(row)
             ? "driverHistory"
             : null
         : null

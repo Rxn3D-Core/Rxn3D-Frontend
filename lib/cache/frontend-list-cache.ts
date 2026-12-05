@@ -24,6 +24,7 @@ export const FRESH_LIST_QUERY_OPTIONS = {
 /** Query-key prefixes that must not be treated as long-lived persisted snapshots. */
 export const TRANSACTIONAL_QUERY_KEY_PREFIXES = [
   "slip-data",
+  "lab-product-import",
   "connected-offices",
   "connected-offices-or-labs",
   "library-categories",
@@ -40,6 +41,8 @@ export const TRANSACTIONAL_QUERY_KEY_PREFIXES = [
   "product-impressions",
   "slip-activity-events",
   "billing-config",
+  // RXN-162: Pricing Manager sections and the server draft are never persisted locally.
+  "pricing-manager",
 ] as const
 
 let appQueryClient: QueryClient | null = null

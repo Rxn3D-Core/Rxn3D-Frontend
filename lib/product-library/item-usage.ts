@@ -4,9 +4,9 @@
  * Uses existing endpoints only (no backend change):
  * - impression:       GET /library/impressions/{id}?customer_id=          -> data.products
  * - retention-option: GET /library/retention-options/with-products-categories -> data.data[].products
- * - teeth-shade, gum-shade, material: no reverse lookup exists, so every product is listed
+ * - teeth-shade, gum-shade, material, grades (RXN-156), retention-type (RXN-158): no reverse lookup exists, so every product is listed
  *   (GET /library/products, all pages) and each product detail (GET /library/products/{id})
- *   is read for teeth_shades[].brand, gum_shades[].brand and materials[].
+ *   is read for teeth_shades[].brand, gum_shades[].brand, materials[], grades[] and retentions[].
  *
  * Links whose own status is "Inactive" are ignored: the item is already disabled on that
  * product's configuration, so disabling it does not make the product incomplete.
@@ -14,7 +14,9 @@
  * Kept free of React and "@/" imports so it runs under the legacy node:test runner.
  */
 
-export type UsageItemType = "teeth-shade" | "gum-shade" | "material" | "retention-option" | "impression"
+export type UsageItemType = "teeth-shade" | "gum-shade" | "material" | "retention-option" | "impression" | "grades" | "retention-type"
+  /** RXN-160: one shade inside a brand; the item id is the shade id */
+  | "teeth-shade-variant" | "gum-shade-variant"
 
 export interface UsingProduct {
   id: number
@@ -72,6 +74,22 @@ export function productDetailUsesItem(detail: any, type: UsageItemType, itemId: 
       return (Array.isArray(detail.materials) ? detail.materials : []).some(
         (m: any) => active(m) && toId(m?.material_id ?? m?.id) === target,
       )
+    case "grades":
+      return (Array.isArray(detail.grades) ? detail.grades : []).some(
+        (g: any) => active(g) && toId(g?.grade_id ?? g?.id) === target,
+      )
+    case "teeth-shade-variant":
+      return (Array.isArray(detail.teeth_shades) ? detail.teeth_shades : []).some(
+        (s: any) => active(s) && toId(s?.teeth_shade_id ?? s?.id) === target,
+      )
+    case "gum-shade-variant":
+      return (Array.isArray(detail.gum_shades) ? detail.gum_shades : []).some(
+        (s: any) => active(s) && toId(s?.gum_shade_id ?? s?.id) === target,
+      )
+    case "retention-type":
+      return (Array.isArray(detail.retentions) ? detail.retentions : []).some(
+        (r: any) => active(r) && toId(r?.retention_id ?? r?.id) === target,
+      )
     case "impression":
       return (Array.isArray(detail.impressions) ? detail.impressions : []).some(
         (i: any) => active(i) && toId(i?.impression_id ?? i?.id) === target,
@@ -122,6 +140,22 @@ async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T)
   return results
 }
 
+export interface EditedShade {
+  id?: number | string
+  name: string
+  enabled: boolean
+}
+
+/** RXN-160: saved shades that were on when the edit window opened and are now off or removed. */
+export function turnedOffShades(before: EditedShade[], after: EditedShade[]): { id: number; name: string }[] {
+  return before.flatMap((shade) => {
+    const id = toId(shade.id)
+    if (!shade.enabled || id === null || id <= 0) return []
+    const stillOn = after.some((s) => s.enabled && (toId(s.id) === id || s.name === shade.name))
+    return stillOn ? [] : [{ id, name: shade.name }]
+  })
+}
+
 /**
  * Returns the products that currently use the item (empty when none).
  * Throws if any request fails, so the caller can decide how to fall back.
@@ -132,25 +166,43 @@ export async function findProductsUsingItem(params: {
   customerId?: number | null
   fetchJson: FetchJson
 }): Promise<UsingProduct[]> {
-  const { type, itemId, customerId, fetchJson } = params
-  const target = Number(itemId)
+  const { itemId, ...rest } = params
+  return findProductsUsingItems({ ...rest, itemIds: [itemId] })
+}
+
+/**
+ * RXN-157: products that use at least one of the items, each product listed once.
+ * Products are read once for the whole selection, not once per item.
+ */
+export async function findProductsUsingItems(params: {
+  type: UsageItemType
+  itemIds: number[]
+  customerId?: number | null
+  fetchJson: FetchJson
+}): Promise<UsingProduct[]> {
+  const { type, itemIds, customerId, fetchJson } = params
+  const targets = itemIds.map(Number)
 
   if (type === "impression") {
-    const json = await fetchJson(withCustomer(`/library/impressions/${target}`, customerId))
-    return toUsingProducts(json?.data?.products ?? json?.products)
+    const lists = await mapWithConcurrency(targets, DETAIL_CONCURRENCY, async (target) => {
+      const json = await fetchJson(withCustomer(`/library/impressions/${target}`, customerId))
+      return toUsingProducts(json?.data?.products ?? json?.products)
+    })
+    return toUsingProducts(lists.flat())
   }
 
   if (type === "retention-option") {
     const options = await fetchAllPages(fetchJson, "/library/retention-options/with-products-categories", customerId)
-    const option = options.find((o) => toId(o?.id) === target)
-    return toUsingProducts(option?.products)
+    const matches = options.filter((o) => targets.includes(Number(o?.id)))
+    return toUsingProducts(matches.flatMap((o) => toUsingProducts(o?.products)))
   }
 
   const products = await fetchAllPages(fetchJson, "/library/products", customerId)
   const listed = toUsingProducts(products.map((p) => ({ id: p?.id, name: p?.name })))
   const flags = await mapWithConcurrency(listed, DETAIL_CONCURRENCY, async (product) => {
     const json = await fetchJson(withCustomer(`/library/products/${product.id}`, customerId))
-    return productDetailUsesItem(json?.data ?? json, type, target)
+    const detail = json?.data ?? json
+    return targets.some((target) => productDetailUsesItem(detail, type, target))
   })
   return listed.filter((_, i) => flags[i])
 }

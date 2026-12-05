@@ -101,7 +101,7 @@ export function ChargeNowModal({ open, slipId, labId, candidates, onClose, onCha
     [candidate, library],
   )
   const stagePrices = chargeNowStagePrices(stageInputs)
-  const calculatedTotal = candidate ? chargeNowTotal(basePrice, candidate.addons, stagePrices) : 0
+  const calculatedTotal = candidate ? chargeNowTotal(candidate.addons, stagePrices) : 0
   const totalText = totalOverride ?? calculatedTotal.toFixed(2)
   const totalValue = parseMoneyInput(totalText)
   const totalInvalid = totalValue == null || Number.isNaN(totalValue)
@@ -147,11 +147,11 @@ export function ChargeNowModal({ open, slipId, labId, candidates, onClose, onCha
       >
         <DialogHeader className="text-left">
           <DialogTitle>{t("productInvoicing.chargeNow.title")}</DialogTitle>
-          <DialogDescription data-testid="charge-now-product">
-            {candidate
-              ? [candidate.productName, candidate.gradeName].filter(Boolean).join(" · ")
-              : t("productInvoicing.chargeNow.nothingToCharge")}
-          </DialogDescription>
+          {!candidate && (
+            <DialogDescription data-testid="charge-now-product">
+              {t("productInvoicing.chargeNow.nothingToCharge")}
+            </DialogDescription>
+          )}
         </DialogHeader>
 
         {candidates.length > 1 && (
@@ -202,6 +202,7 @@ export function ChargeNowModal({ open, slipId, labId, candidates, onClose, onCha
 
             {stagePrompts.length > 0 && (
               <div className="space-y-3" data-testid="charge-now-stage-prices">
+                <p className="text-sm text-gray-500">{t("productInvoicing.chargeNow.stagePricesDescription")}</p>
                 {stagePrompts.map((stage) => {
                   const raw = stageInputs[stage.stageId] ?? ""
                   const invalid = Number.isNaN(parseMoneyInput(raw))
@@ -209,19 +210,22 @@ export function ChargeNowModal({ open, slipId, labId, candidates, onClose, onCha
                   return (
                     <div key={stage.stageId} className="flex items-center justify-between gap-3">
                       <Label htmlFor={id} className="text-sm font-normal text-gray-700">
-                        {t("productInvoicing.chargeNow.stagePrice", { stage: stage.stageName })}
+                        {stage.stageName}
                       </Label>
-                      <Input
-                        id={id}
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        value={raw}
-                        onChange={(e) => setStageInputs((prev) => ({ ...prev, [stage.stageId]: e.target.value }))}
-                        disabled={submitting}
-                        aria-invalid={invalid || undefined}
-                        className="w-28 text-right tabular-nums"
-                        data-testid={id}
-                      />
+                      <div className="relative">
+                        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-gray-500">$</span>
+                        <Input
+                          id={id}
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          value={raw}
+                          onChange={(e) => setStageInputs((prev) => ({ ...prev, [stage.stageId]: e.target.value }))}
+                          disabled={submitting}
+                          aria-invalid={invalid || undefined}
+                          className="w-28 pl-7 text-right tabular-nums"
+                          data-testid={id}
+                        />
+                      </div>
                     </div>
                   )
                 })}
@@ -244,16 +248,19 @@ export function ChargeNowModal({ open, slipId, labId, candidates, onClose, onCha
                     {t("productInvoicing.chargeNow.resetTotal", { total: formatMoney(calculatedTotal) })}
                   </button>
                 )}
-                <Input
-                  id="charge-now-total"
-                  inputMode="decimal"
-                  value={totalText}
-                  onChange={(e) => setTotalOverride(e.target.value)}
-                  disabled={submitting}
-                  aria-invalid={totalInvalid || undefined}
-                  className="w-32 text-right font-semibold tabular-nums"
-                  data-testid="charge-now-total"
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-gray-500">$</span>
+                  <Input
+                    id="charge-now-total"
+                    inputMode="decimal"
+                    value={totalText}
+                    onChange={(e) => setTotalOverride(e.target.value)}
+                    disabled={submitting}
+                    aria-invalid={totalInvalid || undefined}
+                    className="w-32 pl-7 text-right font-semibold tabular-nums"
+                    data-testid="charge-now-total"
+                  />
+                </div>
               </div>
             </div>
             {(totalInvalid || stagesInvalid) && (

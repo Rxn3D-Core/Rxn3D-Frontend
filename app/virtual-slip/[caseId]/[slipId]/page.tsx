@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Play, X } from "lucide-react";
 import { VirtualSlipPauseIcon } from "@/components/virtual-slip/VirtualSlipPauseIcon";
 import { useSlipCreation } from "@/contexts/slip-creation-context";
+import { useAuth } from "@/contexts/auth-context";
 import {
   isSlipCaseCancelled,
   isSlipCaseDeleted,
@@ -51,6 +52,7 @@ import { VirtualSlipNotes } from "@/components/virtual-slip/VirtualSlipNotes";
 import { VirtualSlipCenterActions } from "@/components/virtual-slip/VirtualSlipCenterActions";
 import { VirtualSlipToolbarRow } from "@/components/virtual-slip/VirtualSlipToolbarRow";
 import DriverHistoryModal from "@/components/driver-history-modal";
+import { usePlanCapabilities } from "@/hooks/use-plan-capabilities";
 import ReadyToSendModal from "@/components/ready-to-send-modal";
 import ChangeDateModal from "@/components/change-date-modal";
 import { SlipDriverHistoryViewModal } from "@/components/slip-driver-history-view-modal";
@@ -151,7 +153,18 @@ export default function VirtualSlipV2Page() {
   const [labImplantModalTargets, setLabImplantModalTargets] = useState<ImplantVM[]>([]);
   const [addStageEligible, setAddStageEligible] = useState(false);
   const [notesRefreshKey, setNotesRefreshKey] = useState(0);
-  const [userRole, setUserRole] = useState<string | null>(null);
+  const { user: authUser } = useAuth();
+  const userRole = useMemo(() => {
+    // Prefer the reactive auth-context value so cold-page-load works without
+    // a race between our effect and auth-context writing to localStorage.
+    if (authUser) {
+      const roles = Array.isArray(authUser.roles) && authUser.roles.length > 0
+        ? authUser.roles
+        : authUser.role ? [authUser.role] : [];
+      return roles[0] ?? null;
+    }
+    return getStoredSlipUserRole();
+  }, [authUser]);
   const labCustomerId = useMemo(
     () => resolveLibraryCustomerId(resolveLabIdFromSlipDetails(virtualSlipDetails)),
     [virtualSlipDetails]
@@ -160,11 +173,8 @@ export default function VirtualSlipV2Page() {
   const rushCaseSchedule = businessSettings?.case_schedule ?? null;
   const labBusinessHours = businessSettings?.business_hours ?? null;
 
-  useEffect(() => {
-    setUserRole(getStoredSlipUserRole());
-  }, []);
-
   const canRunLabDriverActions = isLabSlipUserRole(userRole);
+  const { showPickupDropoff } = usePlanCapabilities();
   // Office profiles can see rush status on the slip but must not submit/remove
   // rush here — only during slip creation. Match office listing `allowRush={false}`.
   const canRushFromVirtualSlip =
@@ -911,7 +921,8 @@ export default function VirtualSlipV2Page() {
 
   const pickupDropoffAction = slipPickupDropoffAction(slipLocationRef);
   const showReadyToSendFab = slipCanReadyToSend(slipLocationRef);
-  const showPickupDropoffFab = slipShowsPickupDropoff(slipLocationRef);
+  const showPickupDropoffFab =
+    showPickupDropoff && slipShowsPickupDropoff(slipLocationRef);
 
   return (
     <div className="flex min-h-full flex-col bg-white">

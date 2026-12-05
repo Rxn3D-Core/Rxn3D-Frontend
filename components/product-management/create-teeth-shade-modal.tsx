@@ -1,5 +1,7 @@
 "use client"
 
+import type { DeactivateGuard } from "@/hooks/use-item-usage-guard"
+import { turnedOffShades } from "@/lib/product-library/item-usage"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { X, ChevronDown, Info, Trash2, Plus } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -142,6 +144,9 @@ interface CreateTeethShadeModalProps {
   isEditing?: boolean
   onSave?: (payload: any) => void
   isCopying?: boolean // Flag to indicate if we're copying a teeth shade
+  /** RXN-157: called instead of saving when an edit sets the item Inactive */
+  onDeactivate?: DeactivateGuard
+  isCheckingUsage?: boolean
 }
 
 export function CreateTeethShadeModal({
@@ -152,6 +157,8 @@ export function CreateTeethShadeModal({
   isEditing,
   onSave,
   isCopying = false,
+  onDeactivate,
+  isCheckingUsage = false,
 }: CreateTeethShadeModalProps) {
   const {
     createTeethShadeBrand,
@@ -621,12 +628,14 @@ export function CreateTeethShadeModal({
   }
 
   const handleAttemptClose = useCallback(() => {
+    // A pending usage check would otherwise save after the user closed the window
+    if (isCheckingUsage) return
     if (hasChanges) {
       setShowDiscardDialog(true)
     } else {
       onClose()
     }
-  }, [hasChanges, onClose])
+  }, [hasChanges, onClose, isCheckingUsage])
 
   const handleActualDiscard = () => {
     setShowDiscardDialog(false)
@@ -640,7 +649,25 @@ export function CreateTeethShadeModal({
   }
 
   const handleSave = async () => {
-    if (isSaving.current) return
+    const isDeactivating = initialFormData.status !== "Inactive" && formData.status === "Inactive"
+    if (onDeactivate && isEditing && !isCopying && teethShadeBrand?.id && isDeactivating) {
+      const name = [formData.name, formData.system_name].filter(Boolean).join(" - ")
+      await onDeactivate({ id: teethShadeBrand.id, name }, saveBrand)
+      return
+    }
+    if (onDeactivate && isEditing && !isCopying && teethShadeBrand?.id) {
+      const off = turnedOffShades(initialFormData.shades, formData.shades)
+      if (off.length > 0) {
+        const name = off.length === 1 ? `${off[0].name} shade` : ""
+        await onDeactivate({ id: teethShadeBrand.id, name, shadeIds: off.map((s) => s.id) }, saveBrand)
+        return
+      }
+    }
+    await saveBrand()
+  }
+
+  const saveBrand = async (): Promise<boolean> => {
+    if (isSaving.current) return false
     isSaving.current = true
 
     const payload: TeethShadeBrandPayload = {
@@ -661,13 +688,15 @@ export function CreateTeethShadeModal({
     try {
       // If editing (not copying), use the onSave callback to update
       if (isEditing && onSave && !isCopying) {
-        const success = await onSave(payload)
+        const success: unknown = await onSave(payload)
         // onSave will handle the toast and closing from context
         if (success) {
           setHasChanges(false)
           if (onHasChangesChange) onHasChangesChange(false)
           onClose()
         }
+        // The page's handler returns false only when the update failed
+        return success !== false
       } else {
         // Create new teeth shade (either new or copy)
         const success = await createTeethShadeBrand(payload)
@@ -684,6 +713,7 @@ export function CreateTeethShadeModal({
           if (onHasChangesChange) onHasChangesChange(false)
           onClose()
         }
+        return Boolean(success)
       }
     } catch (error) {
       console.error("Error saving teeth shade brand:", error)
@@ -696,6 +726,7 @@ export function CreateTeethShadeModal({
           : "Failed to create teeth shade. Please try again.",
         variant: "destructive",
       })
+      return false
     } finally {
       isSaving.current = false
     }
@@ -1043,10 +1074,10 @@ export function CreateTeethShadeModal({
             </Button>
             <Button
               onClick={handleSave}
-              disabled={!isFormValid || isLoading}
+              disabled={!isFormValid || isLoading || isCheckingUsage}
               className="bg-[#1162a8] hover:bg-[#0d4d87] disabled:opacity-50"
             >
-              {isLoading ? (isCopying ? "Copying..." : isEditing ? "Saving..." : "Saving...") : (isCopying ? "Copy Teeth Shade" : isEditing ? "Save Changes" : "Save Teeth Shade")}
+              {isCheckingUsage ? "Checking products..." : isLoading ? (isCopying ? "Copying..." : isEditing ? "Saving..." : "Saving...") : (isCopying ? "Copy Teeth Shade" : isEditing ? "Save Changes" : "Save Teeth Shade")}
             </Button>
           </div>
         </DialogContent>
