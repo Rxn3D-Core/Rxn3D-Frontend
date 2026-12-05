@@ -150,7 +150,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <div
           style={{ borderColor: getBorderColorValue() }}
           className={cn(
-            "flex h-10 w-full min-w-0 cursor-text items-center gap-2 rounded-lg border-[1.5px] bg-white pl-0 pr-4",
+            "flex h-10 w-full min-w-0 cursor-text items-center gap-2 rounded-lg border-[1.5px] bg-white px-4 py-2",
             "transition-all duration-200 ease-out",
             getRingEffect(),
             !disabled && !isFocused && "hover:shadow-[0_0_8px_rgba(17,98,168,0.2)]",
@@ -164,7 +164,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ref={setRefs}
             value={value}
             disabled={disabled || validationState === "disabled"}
-            className="h-full min-w-0 flex-1 bg-transparent pl-4 text-base outline-none disabled:cursor-not-allowed"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none disabled:cursor-not-allowed"
             {...props}
             onFocus={(e) => {
               setIsFocused(true)
@@ -185,7 +185,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <div
           style={{ borderColor: getBorderColorValue() }}
           className={cn(
-            "relative flex h-14 min-w-0 cursor-text items-center rounded-lg border-2 bg-white px-0 transition-all duration-200",
+            "relative flex h-14 min-w-0 cursor-text items-center rounded-lg border-2 bg-white px-4 transition-all duration-200",
             getRingEffect(),
             !disabled && !isFocused && "hover:shadow-[0_0_8px_rgba(17,98,168,0.2)]",
             (disabled || validationState === "disabled") && "cursor-not-allowed bg-gray-50 opacity-40",
@@ -203,13 +203,13 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           >
             {label}
           </label>
-          <div className="flex h-full items-center gap-2 min-w-0 w-full pr-4">
+          <div className="flex items-center gap-2 min-w-0 w-full">
             <input
               type={effectiveType}
               ref={setRefs}
               value={value}
               disabled={disabled || validationState === "disabled"}
-              className="text-[14px] font-normal text-[#000000] bg-transparent outline-none leading-tight h-full min-w-0 flex-1 truncate pl-4"
+              className="text-[14px] font-normal text-[#000000] bg-transparent outline-none leading-tight min-w-0 flex-1 truncate"
               placeholder=""
               aria-invalid={validationState === "error" ? true : undefined}
               aria-describedby={messageId}
