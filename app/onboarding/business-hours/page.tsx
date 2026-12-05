@@ -160,12 +160,14 @@ export default function BusinessHoursPage() {
         // A failure here must not undo onboarding; the mode can be changed later in the lab profile.
         if (invoicingMode !== "stage") {
           try {
-            await saveInvoicingSettings(invoicingMode)
+            await saveInvoicingSettings(invoicingMode, Number(customerId))
           } catch (modeErr) {
             console.error("Saving invoicing mode failed:", modeErr)
             toast({
               title: t("productInvoicing.settings.saveFailed"),
-              description: "Your account is set up. You can change the invoicing mode later in the lab profile.",
+              description: `${
+                modeErr instanceof Error && modeErr.message ? `${modeErr.message} ` : ""
+              }Your account is set up. You can change the invoicing mode later in the lab profile.`,
               variant: "destructive",
             })
           }
