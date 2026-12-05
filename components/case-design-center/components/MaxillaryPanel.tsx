@@ -96,6 +96,7 @@ import {
   isSingleDefaultOnlyExtractionList,
   hasConfiguredExtractions,
   canSkipExtractionToothSelection,
+  isDefaultToothHintSuppressedByOptionalSelection,
   isNoToothChartProduct,
   requiresExtractionsAcknowledgement,
   isOverlayExtractionCode,
@@ -2147,7 +2148,10 @@ export function MaxillaryPanel({
         isNoToothChartProduct(chartProduct) &&
         !referenceHidden &&
         !hasConfiguredExtractions(hintExtractions);
-      const selectionOptional = canSkipExtractionToothSelection(hintExtractions, chartProduct);
+      const selectionOptional = isDefaultToothHintSuppressedByOptionalSelection(
+        hintExtractions,
+        chartProduct,
+      );
       if ((noChart || selectionOptional) && !hintCustomLabel && !referenceHidden) {
         return null;
       }
