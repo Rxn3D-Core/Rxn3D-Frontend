@@ -231,6 +231,27 @@ export function canSkipExtractionToothSelection(
   return isExtractionSelectionOptional(extractions);
 }
 
+/**
+ * Whether the default "Select teeth to replace ..." hint stays hidden because tooth
+ * selection is optional. Same as {@link canSkipExtractionToothSelection}, except a
+ * non-default, non-overlay row explicitly marked Required keeps the hint visible even
+ * when Optional is also ticked (Required wins here). Hint-only; Done gating is unchanged.
+ */
+export function isDefaultToothHintSuppressedByOptionalSelection(
+  extractions: ReadonlyArray<ExtractionLike> | undefined | null,
+  product?: Record<string, unknown> | null,
+): boolean {
+  if (!canSkipExtractionToothSelection(extractions, product)) return false;
+  if (product && shouldSkipLegacyDefaultExtractionAutoSelect(product)) return true;
+  return !(extractions ?? []).some(
+    (e) =>
+      isActiveExtractionRow(e) &&
+      !isDefaultExtractionRow(e) &&
+      !isOverlayExtractionByFlag(e) &&
+      String(e.is_required ?? "").trim().toLowerCase() === "yes",
+  );
+}
+
 /** Stable key for per-card "done picking extractions" acknowledgement state. */
 export function removableCardAckKey(arch: "maxillary" | "mandibular", cardId: number): string {
   return `${arch}-removable-${cardId}`;
