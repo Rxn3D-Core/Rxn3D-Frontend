@@ -21,7 +21,12 @@ export async function getInvoicingSettings(): Promise<InvoicingSettings> {
 }
 
 /** PUT /v1/slip-settings/invoicing (lab admins only; the API answers 403 for anyone else). */
-export async function saveInvoicingSettings(mode: InvoicingMode): Promise<InvoicingSettings> {
-  const response = await apiClient.put<InvoicingSettings>("/slip-settings/invoicing", { invoicing_mode: mode })
+export async function saveInvoicingSettings(mode: InvoicingMode, customerId?: number | null): Promise<InvoicingSettings> {
+  // RXN-189: during onboarding the token may not carry the active lab yet, so the caller can pass the lab id.
+  // The API still checks the caller is an active lab admin of that lab.
+  const response = await apiClient.put<InvoicingSettings>("/slip-settings/invoicing", {
+    invoicing_mode: mode,
+    ...(customerId ? { customer_id: customerId } : {}),
+  })
   return toSettings(response.data)
 }
