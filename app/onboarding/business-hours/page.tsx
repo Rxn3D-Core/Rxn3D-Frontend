@@ -20,10 +20,15 @@ import { buildLabOnboardCompleteBody } from "@/lib/lab-onboard-complete-payload"
 import { postLabOnboardComplete } from "@/lib/api-lab-onboarding"
 import { useToast } from "@/components/ui/use-toast"
 import { getActiveLandingPath } from "@/lib/auth/post-login-landing"
+import { saveInvoicingSettings } from "@/lib/api/invoicing-settings"
+import { INVOICING_MODES } from "@/lib/product-invoicing"
+import type { InvoicingMode } from "@/types/product-invoicing"
+import { useTranslation } from "react-i18next"
 
 export default function BusinessHoursPage() {
   const router = useRouter()
   const { toast } = useToast()
+  const { t } = useTranslation()
   const { user, logout } = useAuth()
   const {
     isOnboardingComplete,
@@ -99,6 +104,8 @@ export default function BusinessHoursPage() {
   } = useBusinessSettings()
 
   const [isCompleting, setIsCompleting] = useState(false)
+  // RXN-189: lab invoicing mode chosen during onboarding. Stage based is the lab default.
+  const [invoicingMode, setInvoicingMode] = useState<InvoicingMode>("stage")
   const [loadingMessage, setLoadingMessage] = useState("Setting up your profile...")
 
   // Loading messages sequence
@@ -148,7 +155,22 @@ export default function BusinessHoursPage() {
         
         // Submit the comprehensive onboarding complete request
         await postLabOnboardComplete(body)
-        
+
+        // RXN-189: stage based is already the default, so only save when the lab picked product based.
+        // A failure here must not undo onboarding; the mode can be changed later in the lab profile.
+        if (invoicingMode !== "stage") {
+          try {
+            await saveInvoicingSettings(invoicingMode)
+          } catch (modeErr) {
+            console.error("Saving invoicing mode failed:", modeErr)
+            toast({
+              title: t("productInvoicing.settings.saveFailed"),
+              description: "Your account is set up. You can change the invoicing mode later in the lab profile.",
+              variant: "destructive",
+            })
+          }
+        }
+
         // Refetch status and redirect
         await refetchOnboardingStatus()
         router.replace(getActiveLandingPath(user))
@@ -464,6 +486,44 @@ export default function BusinessHoursPage() {
                         </div>
                       </div>
                     )}
+
+                    <div className="space-y-3" data-testid="onboarding-invoicing-mode">
+                      <div>
+                        <h3 className="text-sm font-medium">{t("productInvoicing.settings.title")}</h3>
+                        <p className="text-xs text-[#b4b0b0]">{t("productInvoicing.settings.subtitle")}</p>
+                      </div>
+                      <RadioGroup
+                        value={invoicingMode}
+                        onValueChange={(value) => setInvoicingMode(value as InvoicingMode)}
+                        className="grid grid-cols-1 md:grid-cols-2 gap-3"
+                        aria-label={t("productInvoicing.settings.title")}
+                      >
+                        {INVOICING_MODES.map((mode) => (
+                          <label
+                            key={mode}
+                            htmlFor={`onboarding-invoicing-mode-${mode}`}
+                            data-testid={`onboarding-invoicing-mode-${mode}`}
+                            className={`block cursor-pointer rounded-lg border-[1.5px] p-4 transition-colors duration-200 hover:border-[#1162a8] ${
+                              invoicingMode === mode ? "border-[#1162a8] bg-[#f2f8ff]" : "border-gray-200"
+                            }`}
+                          >
+                            <div className="flex items-start gap-3">
+                              <RadioGroupItem
+                                value={mode}
+                                id={`onboarding-invoicing-mode-${mode}`}
+                                className="mt-0.5 data-[state=checked]:border-[#1162a8] data-[state=checked]:text-[#1162a8]"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium">{t(`productInvoicing.settings.mode.${mode}.label`)}</p>
+                                <p className="mt-1 text-xs text-gray-600">
+                                  {t(`productInvoicing.settings.mode.${mode}.description`)}
+                                </p>
+                              </div>
+                            </div>
+                          </label>
+                        ))}
+                      </RadioGroup>
+                    </div>
                   </div>
                 </TabsContent>
               )}
