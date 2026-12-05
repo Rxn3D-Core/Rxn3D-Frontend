@@ -164,7 +164,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ref={setRefs}
             value={value}
             disabled={disabled || validationState === "disabled"}
-            className="min-w-0 flex-1 bg-transparent text-base outline-none disabled:cursor-not-allowed"
+            className="-my-2 min-w-0 flex-1 self-stretch bg-transparent py-2 text-base outline-none disabled:cursor-not-allowed"
             {...props}
             onFocus={(e) => {
               setIsFocused(true)
@@ -203,13 +203,13 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           >
             {label}
           </label>
-          <div className="flex items-center gap-2 min-w-0 w-full">
+          <div className="flex h-full items-center gap-2 min-w-0 w-full">
             <input
               type={effectiveType}
               ref={setRefs}
               value={value}
               disabled={disabled || validationState === "disabled"}
-              className="text-[14px] font-normal text-[#000000] bg-transparent outline-none leading-tight min-w-0 flex-1 truncate"
+              className="text-[14px] font-normal text-[#000000] bg-transparent outline-none leading-tight h-full min-w-0 flex-1 truncate"
               placeholder=""
               aria-invalid={validationState === "error" ? true : undefined}
               aria-describedby={messageId}
