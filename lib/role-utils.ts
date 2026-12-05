@@ -60,9 +60,31 @@ export function sanitizeStoredRole(raw: string | null | undefined): string | nul
   return trimmed
 }
 
+/**
+ * Type ("lab" / "office") of the active profile. The active profile's own type
+ * wins over the stored `customerType`, which several sign-in / profile-restore
+ * paths leave pointing at another profile (e.g. `customers[0]`). Without this,
+ * a user who is lab admin on one profile and doctor on another could be treated
+ * as office while in the lab profile.
+ */
 export function getActiveCustomerType(): string | null {
   if (typeof window === "undefined") return null
-  return localStorage.getItem("customerType")?.toLowerCase() ?? null
+  const stored = localStorage.getItem("customerType")?.toLowerCase() ?? null
+  try {
+    // Superadmin acting as a lab sets customerType itself; keep it.
+    if (localStorage.getItem("superadmin_lab_context")) return stored
+    const activeId = localStorage.getItem("customerId")
+    const rawUser = localStorage.getItem("user")
+    if (!activeId || !rawUser) return stored
+    const customers = (JSON.parse(rawUser) as { customers?: { id?: number | string; type?: string }[] })
+      ?.customers
+    const active = Array.isArray(customers)
+      ? customers.find((c) => String(c?.id) === activeId)
+      : undefined
+    return active?.type?.toLowerCase() || stored
+  } catch {
+    return stored
+  }
 }
 
 export function isLabCustomerContext(): boolean {
