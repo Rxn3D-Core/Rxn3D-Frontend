@@ -374,6 +374,8 @@ export function AddProductModal({
   const [isMaximized, setIsMaximized] = useState(true)
   const [showDiscardDialog, setShowDiscardDialog] = useState(false)
   const [activeTab, setActiveTab] = useState("details")
+  const tabBarRef = useRef<HTMLDivElement | null>(null)
+  const tabDragRef = useRef({ active: false, startX: 0, startScroll: 0, moved: false })
   const [visibleTabs, setVisibleTabs] = useState<Set<string>>(new Set(["details"]))
   const { t } = useTranslation()
   const [sections, setSections] = useState({
@@ -743,6 +745,18 @@ export function AddProductModal({
     if (safeTabIndex <= 0) return
     setActiveTab(tabsForNavigation[safeTabIndex - 1].id)
   }
+
+  // Keep the active tab visible in the scrollable tab bar (e.g. after Next).
+  useEffect(() => {
+    const bar = tabBarRef.current
+    const el = bar?.querySelector<HTMLElement>(`[data-tab-id="${activeTab}"]`)
+    if (!bar || !el) return
+    const left = el.offsetLeft
+    const right = left + el.offsetWidth
+    if (left < bar.scrollLeft) bar.scrollTo({ left: Math.max(0, left - 16), behavior: "smooth" })
+    else if (right > bar.scrollLeft + bar.clientWidth)
+      bar.scrollTo({ left: right - bar.clientWidth + 16, behavior: "smooth" })
+  }, [activeTab])
 
   const prevTeethBasedRef = useRef<string | undefined>(undefined)
   useEffect(() => {
@@ -2259,7 +2273,47 @@ export function AddProductModal({
               {/* Tab Navigation */}
               {visibleTabs.size > 0 && (
                 <div className="border-b border-gray-200 bg-white flex-shrink-0">
-                  <div className="flex overflow-x-auto" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
+                  <div
+                    ref={tabBarRef}
+                    className="flex overflow-x-auto cursor-grab active:cursor-grabbing select-none"
+                    style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+                    onWheel={(e) => {
+                      const bar = tabBarRef.current
+                      if (bar && Math.abs(e.deltaY) > Math.abs(e.deltaX)) bar.scrollLeft += e.deltaY
+                    }}
+                    onPointerDown={(e) => {
+                      if (e.pointerType !== "mouse" || e.button !== 0) return
+                      tabDragRef.current = {
+                        active: true,
+                        startX: e.clientX,
+                        startScroll: tabBarRef.current?.scrollLeft ?? 0,
+                        moved: false,
+                      }
+                    }}
+                    onPointerMove={(e) => {
+                      const d = tabDragRef.current
+                      const bar = tabBarRef.current
+                      if (!d.active || !bar) return
+                      const dx = e.clientX - d.startX
+                      if (!d.moved && Math.abs(dx) < 5) return
+                      d.moved = true
+                      bar.scrollLeft = d.startScroll - dx
+                    }}
+                    onPointerUp={() => {
+                      tabDragRef.current.active = false
+                    }}
+                    onPointerLeave={() => {
+                      tabDragRef.current.active = false
+                    }}
+                    onClickCapture={(e) => {
+                      // A drag must not count as a tab click.
+                      if (tabDragRef.current.moved) {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        tabDragRef.current.moved = false
+                      }
+                    }}
+                  >
                     {tabs.map((tab) => {
                       const isActive = activeTab === tab.id
                       const isVisible = visibleTabs.has(tab.id)
@@ -2276,9 +2330,10 @@ export function AddProductModal({
                         <button
                           key={tab.id}
                           type="button"
+                          data-tab-id={tab.id}
                           onClick={() => setActiveTab(tab.id)}
                           className={`
-                            px-6 py-4 text-sm font-medium border-b-2 transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-1.5
+                            px-3 py-4 text-sm font-medium border-b-2 transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-1.5
                             ${isActive
                               ? "border-[#1162a8] text-[#1162a8]"
                               : isSectionOff
